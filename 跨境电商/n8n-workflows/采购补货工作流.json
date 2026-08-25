@@ -1,0 +1,278 @@
+{
+  "name": "采购补货自动化工作流",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "node-schedule-trigger",
+      "name": "定时触发 (每工作日9:00)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [240, 200]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "procurement/manual-trigger",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "node-webhook-retrigger",
+      "name": "驳回重触发 (Webhook)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 460],
+      "webhookId": "procurement-manual"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "set-category",
+              "name": "category_list",
+              "value": "={{ $json.category_list || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "set-goods-type",
+              "name": "goods_type",
+              "value": "={{ $json.goods_type || 'old' }}",
+              "type": "string"
+            },
+            {
+              "id": "set-safety-days",
+              "name": "safety_stock_days",
+              "value": "={{ $json.safety_stock_days || 7 }}",
+              "type": "number"
+            },
+            {
+              "id": "set-human-override",
+              "name": "human_override",
+              "value": "={{ $json.human_override || {} }}",
+              "type": "object"
+            },
+            {
+              "id": "set-reject-reason",
+              "name": "reject_reason",
+              "value": "={{ $json.reject_reason || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "set-source-review",
+              "name": "source_review_id",
+              "value": "={{ $json.source_review_id || '' }}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "node-set-params",
+      "name": "设置筛选条件",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [500, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8002/api/v1/n8n/webhook/query-inventory",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ category_list: $json.category_list || [], goods_type: $json.goods_type || 'old', safety_stock_days: $json.safety_stock_days || 7, human_override: ($('驳回重触发 (Webhook)').item.json || {}).human_override || {}, reject_reason: ($('驳回重触发 (Webhook)').item.json || {}).reject_reason || '', source_review_id: ($('驳回重触发 (Webhook)').item.json || {}).source_review_id || '' }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "node-query-inventory",
+      "name": "查询本地仓库库存",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [720, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8002/api/v1/n8n/webhook/ai-analysis",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ sku_list: $json.data?.sku_list || [], business_type: 'restock', safety_stock_days: 7, human_override: $json.data?.human_override || {}, reject_reason: $json.data?.reject_reason || '', source_review_id: $json.data?.source_review_id || '' }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "node-ai-analysis",
+      "name": "AI智能分析-计算建议采购量",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [940, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8002/api/v1/n8n/webhook/create-review",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ suggestions: $json.data?.suggestions || [], trigger_type: ($('驳回重触发 (Webhook)').item.json || {}).source_review_id ? 'retrigger' : 'schedule', workflow_run_id: $execution.id || '', source_review_id: ($('驳回重触发 (Webhook)').item.json || {}).source_review_id || '', reject_reason: ($('驳回重触发 (Webhook)').item.json || {}).reject_reason || '' }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "node-create-review",
+      "name": "创建人工审核",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1160, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "final-msg",
+              "name": "message",
+              "value": "=采购建议已生成，审核单号：{{ $json.data?.review_id || '未知' }}，共 {{ $json.data?.suggestion_count || 0 }} 条建议",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "node-complete",
+      "name": "流程完成",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1380, 300]
+    },
+    {
+      "parameters": {
+        "content": "▼ 以下为审核通过后的后端自动流程（由 review-callback 接口驱动）",
+        "width": 480,
+        "height": 60
+      },
+      "id": "node-note-approval",
+      "name": "📌 审核通过后自动执行",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [1540, 200]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "step-excel",
+              "name": "step",
+              "value": "生成Excel报表 + 预算校验",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-excel-budget",
+      "name": "📊 生成Excel + 预算校验",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1600, 300],
+      "notes": "后端调用 excel_service + finance/budget-check"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "step-po",
+              "name": "step",
+              "value": "创建正式采购单 + 写入采购记录",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-purchase-order",
+      "name": "📋 创建采购单",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1820, 300],
+      "notes": "后端调用 finance/create-purchase-order"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "step-feishu",
+              "name": "step",
+              "value": "发送飞书卡片通知（审批结果+采购明细）",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-feishu-notify",
+      "name": "📨 飞书通知",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [2040, 300],
+      "notes": "后端调用 feishu_service.send_procurement_card"
+    }
+  ],
+  "connections": {
+    "定时触发 (每工作日9:00)": {
+      "main": [
+        [{ "node": "设置筛选条件", "type": "main", "index": 0 }]
+      ]
+    },
+    "驳回重触发 (Webhook)": {
+      "main": [
+        [{ "node": "设置筛选条件", "type": "main", "index": 0 }]
+      ]
+    },
+    "设置筛选条件": {
+      "main": [
+        [{ "node": "查询本地仓库库存", "type": "main", "index": 0 }]
+      ]
+    },
+    "查询本地仓库库存": {
+      "main": [
+        [{ "node": "AI智能分析-计算建议采购量", "type": "main", "index": 0 }]
+      ]
+    },
+    "AI智能分析-计算建议采购量": {
+      "main": [
+        [{ "node": "创建人工审核", "type": "main", "index": 0 }]
+      ]
+    },
+    "创建人工审核": {
+      "main": [
+        [{ "node": "流程完成", "type": "main", "index": 0 }],
+        [{ "node": "📊 生成Excel + 预算校验", "type": "main", "index": 0 }]
+      ]
+    },
+    "📊 生成Excel + 预算校验": {
+      "main": [
+        [{ "node": "📋 创建采购单", "type": "main", "index": 0 }]
+      ]
+    },
+    "📋 创建采购单": {
+      "main": [
+        [{ "node": "📨 飞书通知", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "version": "7.0"
+}

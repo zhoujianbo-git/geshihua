@@ -1,0 +1,1288 @@
+[
+  {
+    "project_id": "ODM-20260803-001",
+    "status": "formula_reviewing",
+    "status_label": "配方/工艺审核中",
+    "owner": "sales_amy",
+    "created_at": "2026-08-03 22:39:38",
+    "updated_at": "2026-08-03 22:39:39",
+    "decision_mode": "human_in_loop",
+    "requires_human_decision": true,
+    "current_human_task": "请研发/工艺人员审核AI生成的配方方向、工艺建议和BOM草案。",
+    "automation_hint": "AI已生成配方方向和BOM草案，请研发/工艺人员审核。",
+    "source": "ai_structured_inquiry",
+    "platform": "Alibaba",
+    "customer_name": "Unknown Buyer",
+    "country": "",
+    "email": "",
+    "original_text": "",
+    "translated_text": "",
+    "project_type": "美妆护肤品 OEM/ODM 定制",
+    "product_category": "护肤品定制",
+    "target_marketplace": "待客户确认",
+    "product_format": "待研发确认",
+    "efficacy_claims": [
+      "待客户确认"
+    ],
+    "formula_direction": "待研发确认",
+    "packaging_requirement": "待客户确认",
+    "spec": "待客户补充",
+    "quantity": 1,
+    "moq": "",
+    "deadline": "",
+    "budget": "",
+    "compliance_notes": [
+      "需确认目标销售国家/平台后补充合规要求"
+    ],
+    "attachments": [],
+    "risk_level": "normal",
+    "missing_fields": [
+      "功效诉求",
+      "配方方向",
+      "包材要求",
+      "规格容量",
+      "交期",
+      "目标平台",
+      "参考样品/包装图/标签稿"
+    ],
+    "ai_summary": "客户来自，需求为护肤品定制，功效诉求：待客户确认，配方方向：待研发确认，包材：待客户确认，规格：待客户补充，数量：1，目标平台：待客户确认，风险等级：normal。",
+    "ai_followup_questions": [
+      "请客户确认主打功效，例如保湿、美白、修护、抗老或祛痘。",
+      "请客户确认是否有指定成分、禁用成分、香型、肤感或样品参考。",
+      "请客户确认瓶器/软管/罐体/面膜袋/礼盒等包材形式。",
+      "请客户确认单品规格，例如30ml、50ml、100g或5片装。",
+      "请客户确认销售平台和目标国家，用于判断标签、成分和功效宣称合规要求。",
+      "请客户提供参考样品、包装图、标签稿或竞品链接。",
+      "请客户确认期望交付时间，以便评估打样、包材、生产和检测周期。"
+    ],
+    "ai_next_action": "销售先补齐功效、配方、包材、规格、平台合规等关键信息，再进入研发/工艺评估。",
+    "bom_draft": {
+      "bom_id": "BOM-20260803223939",
+      "status": "draft",
+      "created_by": "AI Agent",
+      "created_at": "2026-08-03 22:39:39",
+      "items": [
+        {
+          "material_code": "FORMULA-BASE",
+          "material_name": "基础配方半成品",
+          "spec": "待研发确认",
+          "quantity": 1,
+          "unit": "批",
+          "usage": "内容物",
+          "need_purchase": true
+        },
+        {
+          "material_code": "PACKAGING-INNER",
+          "material_name": "内包材",
+          "spec": "待客户确认",
+          "quantity": 1,
+          "unit": "个",
+          "usage": "内包装",
+          "need_purchase": true
+        },
+        {
+          "material_code": "LABEL-BOX",
+          "material_name": "标签/外盒",
+          "spec": "定制印刷",
+          "quantity": 1,
+          "unit": "套",
+          "usage": "标签与外包装",
+          "need_purchase": true
+        },
+        {
+          "material_code": "QC-TEST",
+          "material_name": "检测与留样",
+          "spec": "稳定性/微生物/外观检测",
+          "quantity": 1,
+          "unit": "批",
+          "usage": "质检合规",
+          "need_purchase": false
+        }
+      ],
+      "ai_note": "该BOM由AI根据品类、功效、剂型、规格、包材和数量生成，仅作为草案，必须经研发/工艺人员审核。"
+    }
+  },
+  {
+    "project_id": "ODM-20260803-002",
+    "status": "formula_reviewing",
+    "status_label": "配方/工艺审核中",
+    "owner": "sales_ben",
+    "created_at": "2026-08-03 22:43:03",
+    "updated_at": "2026-08-03 22:43:04",
+    "decision_mode": "human_in_loop",
+    "requires_human_decision": true,
+    "current_human_task": "请研发/工艺人员审核AI生成的配方方向、工艺建议和BOM草案。",
+    "automation_hint": "AI已生成配方方向和BOM草案，请研发/工艺人员审核。",
+    "source": "ai_structured_inquiry",
+    "platform": "Alibaba",
+    "customer_name": "Unknown Buyer",
+    "country": "",
+    "email": "",
+    "original_text": "",
+    "translated_text": "",
+    "project_type": "美妆护肤品 OEM/ODM 定制",
+    "product_category": "护肤品定制",
+    "target_marketplace": "待客户确认",
+    "product_format": "待研发确认",
+    "efficacy_claims": [
+      "待客户确认"
+    ],
+    "formula_direction": "待研发确认",
+    "packaging_requirement": "待客户确认",
+    "spec": "待客户补充",
+    "quantity": 1,
+    "moq": "",
+    "deadline": "",
+    "budget": "",
+    "compliance_notes": [
+      "需确认目标销售国家/平台后补充合规要求"
+    ],
+    "attachments": [],
+    "risk_level": "normal",
+    "missing_fields": [
+      "功效诉求",
+      "配方方向",
+      "包材要求",
+      "规格容量",
+      "交期",
+      "目标平台",
+      "参考样品/包装图/标签稿"
+    ],
+    "ai_summary": "客户来自，需求为护肤品定制，功效诉求：待客户确认，配方方向：待研发确认，包材：待客户确认，规格：待客户补充，数量：1，目标平台：待客户确认，风险等级：normal。",
+    "ai_followup_questions": [
+      "请客户确认主打功效，例如保湿、美白、修护、抗老或祛痘。",
+      "请客户确认是否有指定成分、禁用成分、香型、肤感或样品参考。",
+      "请客户确认瓶器/软管/罐体/面膜袋/礼盒等包材形式。",
+      "请客户确认单品规格，例如30ml、50ml、100g或5片装。",
+      "请客户确认销售平台和目标国家，用于判断标签、成分和功效宣称合规要求。",
+      "请客户提供参考样品、包装图、标签稿或竞品链接。",
+      "请客户确认期望交付时间，以便评估打样、包材、生产和检测周期。"
+    ],
+    "ai_next_action": "销售先补齐功效、配方、包材、规格、平台合规等关键信息，再进入研发/工艺评估。",
+    "bom_draft": {
+      "bom_id": "BOM-20260803224304",
+      "status": "draft",
+      "created_by": "AI Agent",
+      "created_at": "2026-08-03 22:43:04",
+      "items": [
+        {
+          "material_code": "FORMULA-BASE",
+          "material_name": "基础配方半成品",
+          "spec": "待研发确认",
+          "quantity": 1,
+          "unit": "批",
+          "usage": "内容物",
+          "need_purchase": true
+        },
+        {
+          "material_code": "PACKAGING-INNER",
+          "material_name": "内包材",
+          "spec": "待客户确认",
+          "quantity": 1,
+          "unit": "个",
+          "usage": "内包装",
+          "need_purchase": true
+        },
+        {
+          "material_code": "LABEL-BOX",
+          "material_name": "标签/外盒",
+          "spec": "定制印刷",
+          "quantity": 1,
+          "unit": "套",
+          "usage": "标签与外包装",
+          "need_purchase": true
+        },
+        {
+          "material_code": "QC-TEST",
+          "material_name": "检测与留样",
+          "spec": "稳定性/微生物/外观检测",
+          "quantity": 1,
+          "unit": "批",
+          "usage": "质检合规",
+          "need_purchase": false
+        }
+      ],
+      "ai_note": "该BOM由AI根据品类、功效、剂型、规格、包材和数量生成，仅作为草案，必须经研发/工艺人员审核。"
+    }
+  },
+  {
+    "project_id": "ODM-20260803-003",
+    "status": "inquiry_received",
+    "status_label": "已接收询盘",
+    "owner": "sales_cindy",
+    "created_at": "2026-08-03 23:00:14",
+    "updated_at": "2026-08-03 23:00:14",
+    "decision_mode": "human_in_loop",
+    "requires_human_decision": true,
+    "current_human_task": "销售确认客户需求完整性，并判断是否进入跟进。",
+    "automation_hint": "AI已完成询盘归集与需求结构化，请销售跟进确认。",
+    "source": "ai_structured_inquiry",
+    "platform": "Alibaba",
+    "customer_name": "Bella Beauty LLC",
+    "country": "United States",
+    "email": "buyer@example.com",
+    "original_text": "We need a hydrating brightening serum, 30ml bottle, 5000 pcs, for Amazon US. Please support OEM private label and gift box packaging.",
+    "translated_text": "We need a hydrating brightening serum, 30ml bottle, 5000 pcs, for Amazon US. Please support OEM private label and gift box packaging.",
+    "project_type": "美妆护肤品 OEM/ODM 定制",
+    "product_category": "精华液定制",
+    "target_marketplace": "Amazon",
+    "product_format": "精华液",
+    "efficacy_claims": [
+      "保湿",
+      "提亮"
+    ],
+    "formula_direction": "玻尿酸/泛醇/神经酰胺方向",
+    "packaging_requirement": "瓶器包装",
+    "spec": "30ml",
+    "quantity": 5000,
+    "moq": "",
+    "deadline": "2026-09-15",
+    "budget": "USD 18000",
+    "compliance_notes": [
+      "需关注Amazon美妆类目成分、功效宣称和标签合规"
+    ],
+    "attachments": [
+      "sample_label.pdf"
+    ],
+    "risk_level": "normal",
+    "missing_fields": [],
+    "ai_summary": "客户来自United States，需求为精华液定制，功效诉求：保湿、提亮，配方方向：玻尿酸/泛醇/神经酰胺方向，包材：瓶器包装，规格：30ml，数量：5000，目标平台：Amazon，风险等级：normal。",
+    "ai_followup_questions": [],
+    "ai_next_action": "信息较完整，可进入研发/工艺审核并生成BOM草案。"
+  },
+  {
+    "project_id": "ODM-20260803-004",
+    "status": "inquiry_received",
+    "status_label": "已接收询盘",
+    "owner": "sales_amy",
+    "created_at": "2026-08-03 23:00:50",
+    "updated_at": "2026-08-03 23:00:50",
+    "decision_mode": "human_in_loop",
+    "requires_human_decision": true,
+    "current_human_task": "销售确认客户需求完整性，并判断是否进入跟进。",
+    "automation_hint": "AI已完成询盘归集与需求结构化，请销售跟进确认。",
+    "source": "ai_structured_inquiry",
+    "platform": "Alibaba",
+    "customer_name": "Bella Beauty LLC",
+    "country": "United States",
+    "email": "buyer@example.com",
+    "original_text": "We need a hydrating brightening serum, 30ml bottle, 5000 pcs, for Amazon US. Please support OEM private label and gift box packaging.",
+    "translated_text": "We need a hydrating brightening serum, 30ml bottle, 5000 pcs, for Amazon US. Please support OEM private label and gift box packaging.",
+    "project_type": "美妆护肤品 OEM/ODM 定制",
+    "product_category": "精华液定制",
+    "target_marketplace": "Amazon",
+    "product_format": "精华液",
+    "efficacy_claims": [
+      "保湿",
+      "提亮"
+    ],
+    "formula_direction": "玻尿酸/泛醇/神经酰胺方向",
+    "packaging_requirement": "瓶器包装",
+    "spec": "30ml",
+    "quantity": 5000,
+    "moq": "",
+    "deadline": "2026-09-15",
+    "budget": "USD 18000",
+    "compliance_notes": [
+      "需关注Amazon美妆类目成分、功效宣称和标签合规"
+    ],
+    "attachments": [
+      "sample_label.pdf"
+    ],
+    "risk_level": "normal",
+    "missing_fields": [],
+    "ai_summary": "客户来自United States，需求为精华液定制，功效诉求：保湿、提亮，配方方向：玻尿酸/泛醇/神经酰胺方向，包材：瓶器包装，规格：30ml，数量：5000，目标平台：Amazon，风险等级：normal。",
+    "ai_followup_questions": [],
+    "ai_next_action": "信息较完整，可进入研发/工艺审核并生成BOM草案。"
+  },
+  {
+    "project_id": "ODM-20260803-005",
+    "status": "inquiry_received",
+    "status_label": "已接收询盘",
+    "owner": "sales_ben",
+    "created_at": "2026-08-03 23:25:12",
+    "updated_at": "2026-08-03 23:25:12",
+    "decision_mode": "human_in_loop",
+    "requires_human_decision": true,
+    "current_human_task": "销售确认客户需求完整性，并判断是否进入跟进。",
+    "automation_hint": "AI已完成询盘归集与需求结构化，请销售跟进确认。",
+    "source": "ai_structured_inquiry",
+    "platform": "Alibaba",
+    "customer_name": "Bella Beauty LLC",
+    "country": "United States",
+    "email": "buyer@example.com",
+    "original_text": "We need a hydrating brightening serum, 30ml bottle, 5000 pcs, for Amazon US. Please support OEM private label and gift box packaging.",
+    "translated_text": "We need a hydrating brightening serum, 30ml bottle, 5000 pcs, for Amazon US. Please support OEM private label and gift box packaging.",
+    "project_type": "美妆护肤品 OEM/ODM 定制",
+    "product_category": "精华液定制",
+    "target_marketplace": "Amazon",
+    "product_format": "精华液",
+    "efficacy_claims": [
+      "保湿",
+      "提亮"
+    ],
+    "formula_direction": "玻尿酸/泛醇/神经酰胺方向",
+    "packaging_requirement": "瓶器包装",
+    "spec": "30ml",
+    "quantity": 5000,
+    "moq": "",
+    "deadline": "2026-09-15",
+    "budget": "USD 18000",
+    "compliance_notes": [
+      "需关注Amazon美妆类目成分、功效宣称和标签合规"
+    ],
+    "attachments": [
+      "sample_label.pdf"
+    ],
+    "risk_level": "normal",
+    "missing_fields": [],
+    "ai_summary": "客户来自United States，需求为精华液定制，功效诉求：保湿、提亮，配方方向：玻尿酸/泛醇/神经酰胺方向，包材：瓶器包装，规格：30ml，数量：5000，目标平台：Amazon，风险等级：normal。",
+    "ai_followup_questions": [],
+    "ai_next_action": "信息较完整，可进入研发/工艺审核并生成BOM草案。"
+  },
+  {
+    "project_id": "ODM-20260803-006",
+    "status": "inquiry_received",
+    "status_label": "已接收询盘",
+    "owner": "sales_cindy",
+    "created_at": "2026-08-03 23:29:17",
+    "updated_at": "2026-08-03 23:29:17",
+    "decision_mode": "human_in_loop",
+    "requires_human_decision": true,
+    "current_human_task": "销售确认客户需求完整性，并判断是否进入跟进。",
+    "automation_hint": "AI已完成询盘归集与需求结构化，请销售跟进确认。",
+    "source": "ai_structured_inquiry",
+    "platform": "Alibaba",
+    "customer_name": "Bella Beauty LLC",
+    "country": "United States",
+    "email": "buyer@example.com",
+    "original_text": "We need a hydrating brightening serum, 30ml bottle, 5000 pcs, for Amazon US. Please support OEM private label and gift box packaging.",
+    "translated_text": "We need a hydrating brightening serum, 30ml bottle, 5000 pcs, for Amazon US. Please support OEM private label and gift box packaging.",
+    "project_type": "美妆护肤品 OEM/ODM 定制",
+    "product_category": "精华液定制",
+    "target_marketplace": "Amazon",
+    "product_format": "精华液",
+    "efficacy_claims": [
+      "保湿",
+      "提亮"
+    ],
+    "formula_direction": "玻尿酸/泛醇/神经酰胺方向",
+    "packaging_requirement": "瓶器包装",
+    "spec": "30ml",
+    "quantity": 5000,
+    "moq": "",
+    "deadline": "2026-09-15",
+    "budget": "USD 18000",
+    "compliance_notes": [
+      "需关注Amazon美妆类目成分、功效宣称和标签合规"
+    ],
+    "attachments": [
+      "sample_label.pdf"
+    ],
+    "risk_level": "normal",
+    "missing_fields": [],
+    "ai_summary": "客户来自United States，需求为精华液定制，功效诉求：保湿、提亮，配方方向：玻尿酸/泛醇/神经酰胺方向，包材：瓶器包装，规格：30ml，数量：5000，目标平台：Amazon，风险等级：normal。",
+    "ai_followup_questions": [],
+    "ai_next_action": "信息较完整，可进入研发/工艺审核并生成BOM草案。"
+  },
+  {
+    "project_id": "ODM-20260803-007",
+    "status": "formula_reviewing",
+    "status_label": "配方/工艺审核中",
+    "owner": "sales_amy",
+    "created_at": "2026-08-03 23:32:16",
+    "updated_at": "2026-08-03 23:32:16",
+    "decision_mode": "human_in_loop",
+    "requires_human_decision": true,
+    "current_human_task": "请研发/工艺人员审核AI生成的配方方向、工艺建议和BOM草案。",
+    "automation_hint": "AI已生成配方方向和BOM草案，请研发/工艺人员审核。",
+    "source": "ai_structured_inquiry",
+    "platform": "Alibaba",
+    "customer_name": "Bella Beauty LLC",
+    "country": "United States",
+    "email": "buyer@example.com",
+    "original_text": "We need a hydrating brightening serum, 30ml bottle, 5000 pcs, for Amazon US. Please support OEM private label and gift box packaging.",
+    "translated_text": "We need a hydrating brightening serum, 30ml bottle, 5000 pcs, for Amazon US. Please support OEM private label and gift box packaging.",
+    "project_type": "美妆护肤品 OEM/ODM 定制",
+    "product_category": "精华液定制",
+    "target_marketplace": "Amazon",
+    "product_format": "精华液",
+    "efficacy_claims": [
+      "保湿",
+      "提亮"
+    ],
+    "formula_direction": "玻尿酸/泛醇/神经酰胺方向",
+    "packaging_requirement": "瓶器包装",
+    "spec": "30ml",
+    "quantity": 5000,
+    "moq": "",
+    "deadline": "2026-09-15",
+    "budget": "USD 18000",
+    "compliance_notes": [
+      "需关注Amazon美妆类目成分、功效宣称和标签合规"
+    ],
+    "attachments": [
+      "sample_label.pdf"
+    ],
+    "risk_level": "normal",
+    "missing_fields": [],
+    "ai_summary": "客户来自United States，需求为精华液定制，功效诉求：保湿、提亮，配方方向：玻尿酸/泛醇/神经酰胺方向，包材：瓶器包装，规格：30ml，数量：5000，目标平台：Amazon，风险等级：normal。",
+    "ai_followup_questions": [],
+    "ai_next_action": "信息较完整，可进入研发/工艺审核并生成BOM草案。",
+    "bom_draft": {
+      "bom_id": "BOM-20260803233216",
+      "status": "draft",
+      "created_by": "AI Agent",
+      "created_at": "2026-08-03 23:32:16",
+      "items": [
+        {
+          "material_code": "FORMULA-SERUM",
+          "material_name": "精华液半成品",
+          "spec": "精华液",
+          "quantity": 5000,
+          "unit": "批",
+          "usage": "内容物",
+          "need_purchase": true
+        },
+        {
+          "material_code": "BOTTLE-DROPPER",
+          "material_name": "滴管瓶",
+          "spec": "瓶器包装",
+          "quantity": 5000,
+          "unit": "个",
+          "usage": "内包材",
+          "need_purchase": true
+        },
+        {
+          "material_code": "BOX-COLOR",
+          "material_name": "彩盒",
+          "spec": "定制印刷",
+          "quantity": 5000,
+          "unit": "个",
+          "usage": "外包材",
+          "need_purchase": true
+        },
+        {
+          "material_code": "QC-TEST",
+          "material_name": "检测与留样",
+          "spec": "稳定性/微生物/外观检测",
+          "quantity": 1,
+          "unit": "批",
+          "usage": "质检合规",
+          "need_purchase": false
+        }
+      ],
+      "ai_note": "该BOM由AI根据品类、功效、剂型、规格、包材和数量生成，仅作为草案，必须经研发/工艺人员审核。"
+    }
+  },
+  {
+    "project_id": "ODM-20260803-008",
+    "status": "formula_reviewing",
+    "status_label": "配方/工艺审核中",
+    "owner": "sales_ben",
+    "created_at": "2026-08-03 23:34:09",
+    "updated_at": "2026-08-03 23:34:10",
+    "decision_mode": "human_in_loop",
+    "requires_human_decision": true,
+    "current_human_task": "请研发/工艺人员审核AI生成的配方方向、工艺建议和BOM草案。",
+    "automation_hint": "AI已生成配方方向和BOM草案，请研发/工艺人员审核。",
+    "source": "ai_structured_inquiry",
+    "platform": "Alibaba",
+    "customer_name": "Bella Beauty LLC",
+    "country": "United States",
+    "email": "buyer@example.com",
+    "original_text": "We need a hydrating brightening serum, 30ml bottle, 5000 pcs, for Amazon US. Please support OEM private label and gift box packaging.",
+    "translated_text": "We need a hydrating brightening serum, 30ml bottle, 5000 pcs, for Amazon US. Please support OEM private label and gift box packaging.",
+    "project_type": "美妆护肤品 OEM/ODM 定制",
+    "product_category": "精华液定制",
+    "target_marketplace": "Amazon",
+    "product_format": "精华液",
+    "efficacy_claims": [
+      "保湿",
+      "提亮"
+    ],
+    "formula_direction": "玻尿酸/泛醇/神经酰胺方向",
+    "packaging_requirement": "瓶器包装",
+    "spec": "30ml",
+    "quantity": 5000,
+    "moq": "",
+    "deadline": "2026-09-15",
+    "budget": "USD 18000",
+    "compliance_notes": [
+      "需关注Amazon美妆类目成分、功效宣称和标签合规"
+    ],
+    "attachments": [
+      "sample_label.pdf"
+    ],
+    "risk_level": "normal",
+    "missing_fields": [],
+    "ai_summary": "客户来自United States，需求为精华液定制，功效诉求：保湿、提亮，配方方向：玻尿酸/泛醇/神经酰胺方向，包材：瓶器包装，规格：30ml，数量：5000，目标平台：Amazon，风险等级：normal。",
+    "ai_followup_questions": [],
+    "ai_next_action": "信息较完整，可进入研发/工艺审核并生成BOM草案。",
+    "bom_draft": {
+      "bom_id": "BOM-20260803233410",
+      "status": "draft",
+      "created_by": "AI Agent",
+      "created_at": "2026-08-03 23:34:10",
+      "items": [
+        {
+          "material_code": "FORMULA-SERUM",
+          "material_name": "精华液半成品",
+          "spec": "精华液",
+          "quantity": 5000,
+          "unit": "批",
+          "usage": "内容物",
+          "need_purchase": true
+        },
+        {
+          "material_code": "BOTTLE-DROPPER",
+          "material_name": "滴管瓶",
+          "spec": "瓶器包装",
+          "quantity": 5000,
+          "unit": "个",
+          "usage": "内包材",
+          "need_purchase": true
+        },
+        {
+          "material_code": "BOX-COLOR",
+          "material_name": "彩盒",
+          "spec": "定制印刷",
+          "quantity": 5000,
+          "unit": "个",
+          "usage": "外包材",
+          "need_purchase": true
+        },
+        {
+          "material_code": "QC-TEST",
+          "material_name": "检测与留样",
+          "spec": "稳定性/微生物/外观检测",
+          "quantity": 1,
+          "unit": "批",
+          "usage": "质检合规",
+          "need_purchase": false
+        }
+      ],
+      "ai_note": "该BOM由AI根据品类、功效、剂型、规格、包材和数量生成，仅作为草案，必须经研发/工艺人员审核。"
+    }
+  },
+  {
+    "project_id": "ODM-20260804-009",
+    "status": "formula_reviewing",
+    "status_label": "配方/工艺审核中",
+    "owner": "sales_cindy",
+    "created_at": "2026-08-04 00:03:34",
+    "updated_at": "2026-08-04 00:03:38",
+    "decision_mode": "human_in_loop",
+    "requires_human_decision": true,
+    "current_human_task": "请研发/工艺人员审核AI生成的配方方向、工艺建议和BOM草案。",
+    "automation_hint": "AI已生成配方方向和BOM草案，请研发/工艺人员审核。",
+    "source": "ai_structured_inquiry",
+    "platform": "Alibaba",
+    "customer_name": "Bella Beauty LLC",
+    "country": "United States",
+    "email": "buyer@example.com",
+    "original_text": "We need a hydrating brightening serum, 30ml bottle, 5000 pcs, for Amazon US. Please support OEM private label and gift box packaging.",
+    "translated_text": "We need a hydrating brightening serum, 30ml bottle, 5000 pcs, for Amazon US. Please support OEM private label and gift box packaging.",
+    "project_type": "美妆护肤品 OEM/ODM 定制",
+    "product_category": "精华液定制",
+    "target_marketplace": "Amazon",
+    "product_format": "精华液",
+    "efficacy_claims": [
+      "保湿",
+      "提亮"
+    ],
+    "formula_direction": "玻尿酸/泛醇/神经酰胺方向",
+    "packaging_requirement": "瓶器包装",
+    "spec": "30ml",
+    "quantity": 5000,
+    "moq": "",
+    "deadline": "2026-09-15",
+    "budget": "USD 18000",
+    "compliance_notes": [
+      "需关注Amazon美妆类目成分、功效宣称和标签合规"
+    ],
+    "attachments": [
+      "sample_label.pdf"
+    ],
+    "risk_level": "normal",
+    "missing_fields": [],
+    "ai_summary": "客户来自United States，需求为精华液定制，功效诉求：保湿、提亮，配方方向：玻尿酸/泛醇/神经酰胺方向，包材：瓶器包装，规格：30ml，数量：5000，目标平台：Amazon，风险等级：normal。",
+    "ai_followup_questions": [],
+    "ai_next_action": "信息较完整，可进入研发/工艺审核并生成BOM草案。",
+    "bom_draft": {
+      "bom_id": "BOM-20260804000338",
+      "status": "draft",
+      "created_by": "AI Agent",
+      "created_at": "2026-08-04 00:03:38",
+      "items": [
+        {
+          "material_code": "FORMULA-SERUM",
+          "material_name": "精华液半成品",
+          "spec": "精华液",
+          "quantity": 5000,
+          "unit": "批",
+          "usage": "内容物",
+          "need_purchase": true
+        },
+        {
+          "material_code": "BOTTLE-DROPPER",
+          "material_name": "滴管瓶",
+          "spec": "瓶器包装",
+          "quantity": 5000,
+          "unit": "个",
+          "usage": "内包材",
+          "need_purchase": true
+        },
+        {
+          "material_code": "BOX-COLOR",
+          "material_name": "彩盒",
+          "spec": "定制印刷",
+          "quantity": 5000,
+          "unit": "个",
+          "usage": "外包材",
+          "need_purchase": true
+        },
+        {
+          "material_code": "QC-TEST",
+          "material_name": "检测与留样",
+          "spec": "稳定性/微生物/外观检测",
+          "quantity": 1,
+          "unit": "批",
+          "usage": "质检合规",
+          "need_purchase": false
+        }
+      ],
+      "ai_note": "该BOM由AI根据品类、功效、剂型、规格、包材和数量生成，仅作为草案，必须经研发/工艺人员审核。"
+    }
+  },
+  {
+    "project_id": "ODM-20260804-010",
+    "status": "formula_reviewing",
+    "status_label": "配方/工艺审核中",
+    "owner": "sales_amy",
+    "created_at": "2026-08-04 11:39:10",
+    "updated_at": "2026-08-04 11:39:19",
+    "decision_mode": "human_in_loop",
+    "requires_human_decision": true,
+    "current_human_task": "请研发/工艺人员审核AI生成的配方方向、工艺建议和BOM草案。",
+    "automation_hint": "AI已生成配方方向和BOM草案，请研发/工艺人员审核。",
+    "source": "ai_structured_inquiry",
+    "platform": "Alibaba",
+    "customer_name": "Bella Beauty LLC",
+    "country": "United States",
+    "email": "buyer@example.com",
+    "original_text": "OEM private label hydrating brightening serum\nWe need private label hydrating brightening serum, 30ml bottle, 5000 pcs, gift box packaging, for Amazon US.",
+    "translated_text": "OEM private label hydrating brightening serum\nWe need private label hydrating brightening serum, 30ml bottle, 5000 pcs, gift box packaging, for Amazon US.",
+    "project_type": "美妆护肤品 OEM/ODM 定制",
+    "product_category": "精华液定制",
+    "target_marketplace": "Amazon",
+    "product_format": "精华液",
+    "efficacy_claims": [
+      "保湿",
+      "提亮"
+    ],
+    "formula_direction": "玻尿酸/泛醇/神经酰胺方向",
+    "packaging_requirement": "瓶器包装",
+    "spec": "30ml",
+    "quantity": 5000,
+    "moq": "",
+    "deadline": "2026-09-15",
+    "budget": "USD 18000",
+    "compliance_notes": [
+      "需关注Amazon美妆类目成分、功效宣称和标签合规"
+    ],
+    "attachments": [
+      "sample_label.pdf"
+    ],
+    "risk_level": "normal",
+    "missing_fields": [],
+    "ai_summary": "客户来自United States，需求为精华液定制，功效诉求：保湿、提亮，配方方向：玻尿酸/泛醇/神经酰胺方向，包材：瓶器包装，规格：30ml，数量：5000，目标平台：Amazon，风险等级：normal。",
+    "ai_followup_questions": [],
+    "ai_next_action": "信息较完整，可进入研发/工艺审核并生成BOM草案。",
+    "bom_draft": {
+      "bom_id": "BOM-20260804113919",
+      "status": "draft",
+      "created_by": "AI Agent",
+      "created_at": "2026-08-04 11:39:19",
+      "items": [
+        {
+          "material_code": "FORMULA-SERUM",
+          "material_name": "精华液半成品",
+          "spec": "精华液",
+          "quantity": 5000,
+          "unit": "批",
+          "usage": "内容物",
+          "need_purchase": true
+        },
+        {
+          "material_code": "BOTTLE-DROPPER",
+          "material_name": "滴管瓶",
+          "spec": "瓶器包装",
+          "quantity": 5000,
+          "unit": "个",
+          "usage": "内包材",
+          "need_purchase": true
+        },
+        {
+          "material_code": "BOX-COLOR",
+          "material_name": "彩盒",
+          "spec": "定制印刷",
+          "quantity": 5000,
+          "unit": "个",
+          "usage": "外包材",
+          "need_purchase": true
+        },
+        {
+          "material_code": "QC-TEST",
+          "material_name": "检测与留样",
+          "spec": "稳定性/微生物/外观检测",
+          "quantity": 1,
+          "unit": "批",
+          "usage": "质检合规",
+          "need_purchase": false
+        }
+      ],
+      "ai_note": "该BOM由AI根据品类、功效、剂型、规格、包材和数量生成，仅作为草案，必须经研发/工艺人员审核。"
+    }
+  },
+  {
+    "project_id": "ODM-20260804-011",
+    "status": "formula_reviewing",
+    "status_label": "配方/工艺审核中",
+    "owner": "sales_ben",
+    "created_at": "2026-08-04 11:39:46",
+    "updated_at": "2026-08-04 11:39:48",
+    "decision_mode": "human_in_loop",
+    "requires_human_decision": true,
+    "current_human_task": "请研发/工艺人员审核AI生成的配方方向、工艺建议和BOM草案。",
+    "automation_hint": "AI已生成配方方向和BOM草案，请研发/工艺人员审核。",
+    "source": "ai_structured_inquiry",
+    "platform": "Alibaba",
+    "customer_name": "Bella Beauty LLC",
+    "country": "United States",
+    "email": "buyer@example.com",
+    "original_text": "We need a hydrating brightening serum, 30ml bottle, 5000 pcs, for Amazon US. Please support OEM private label and gift box packaging.",
+    "translated_text": "We need a hydrating brightening serum, 30ml bottle, 5000 pcs, for Amazon US. Please support OEM private label and gift box packaging.",
+    "project_type": "美妆护肤品 OEM/ODM 定制",
+    "product_category": "精华液定制",
+    "target_marketplace": "Amazon",
+    "product_format": "精华液",
+    "efficacy_claims": [
+      "保湿",
+      "提亮"
+    ],
+    "formula_direction": "玻尿酸/泛醇/神经酰胺方向",
+    "packaging_requirement": "瓶器包装",
+    "spec": "30ml",
+    "quantity": 5000,
+    "moq": "",
+    "deadline": "2026-09-15",
+    "budget": "USD 18000",
+    "compliance_notes": [
+      "需关注Amazon美妆类目成分、功效宣称和标签合规"
+    ],
+    "attachments": [
+      "sample_label.pdf"
+    ],
+    "risk_level": "normal",
+    "missing_fields": [],
+    "ai_summary": "客户来自United States，需求为精华液定制，功效诉求：保湿、提亮，配方方向：玻尿酸/泛醇/神经酰胺方向，包材：瓶器包装，规格：30ml，数量：5000，目标平台：Amazon，风险等级：normal。",
+    "ai_followup_questions": [],
+    "ai_next_action": "信息较完整，可进入研发/工艺审核并生成BOM草案。",
+    "bom_draft": {
+      "bom_id": "BOM-20260804113948",
+      "status": "draft",
+      "created_by": "AI Agent",
+      "created_at": "2026-08-04 11:39:48",
+      "items": [
+        {
+          "material_code": "FORMULA-SERUM",
+          "material_name": "精华液半成品",
+          "spec": "精华液",
+          "quantity": 5000,
+          "unit": "批",
+          "usage": "内容物",
+          "need_purchase": true
+        },
+        {
+          "material_code": "BOTTLE-DROPPER",
+          "material_name": "滴管瓶",
+          "spec": "瓶器包装",
+          "quantity": 5000,
+          "unit": "个",
+          "usage": "内包材",
+          "need_purchase": true
+        },
+        {
+          "material_code": "BOX-COLOR",
+          "material_name": "彩盒",
+          "spec": "定制印刷",
+          "quantity": 5000,
+          "unit": "个",
+          "usage": "外包材",
+          "need_purchase": true
+        },
+        {
+          "material_code": "QC-TEST",
+          "material_name": "检测与留样",
+          "spec": "稳定性/微生物/外观检测",
+          "quantity": 1,
+          "unit": "批",
+          "usage": "质检合规",
+          "need_purchase": false
+        }
+      ],
+      "ai_note": "该BOM由AI根据品类、功效、剂型、规格、包材和数量生成，仅作为草案，必须经研发/工艺人员审核。"
+    }
+  },
+  {
+    "project_id": "ODM-20260804-012",
+    "status": "purchase_preparing",
+    "status_label": "采购准备",
+    "owner": "sales_cindy",
+    "created_at": "2026-08-04 13:19:16",
+    "updated_at": "2026-08-04 13:19:44",
+    "decision_mode": "human_in_loop",
+    "requires_human_decision": false,
+    "current_human_task": "采购人员根据已审核BOM确认供应商、价格和交期。",
+    "automation_hint": "采购人员根据已审核BOM确认原料、包材、标签、外盒、供应商和到料周期。",
+    "source": "ai_structured_inquiry",
+    "platform": "Alibaba",
+    "customer_name": "Bella Beauty LLC",
+    "country": "United States",
+    "email": "buyer@example.com",
+    "original_text": "We need a hydrating brightening serum, 30ml bottle, 5000 pcs, for Amazon US. Please support OEM private label and gift box packaging.",
+    "translated_text": "We need a hydrating brightening serum, 30ml bottle, 5000 pcs, for Amazon US. Please support OEM private label and gift box packaging.",
+    "project_type": "美妆护肤品 OEM/ODM 定制",
+    "product_category": "精华液定制",
+    "target_marketplace": "Amazon",
+    "product_format": "精华液",
+    "efficacy_claims": [
+      "保湿",
+      "提亮"
+    ],
+    "formula_direction": "玻尿酸/泛醇/神经酰胺方向",
+    "packaging_requirement": "瓶器包装",
+    "spec": "30ml",
+    "quantity": 5000,
+    "moq": "",
+    "deadline": "2026-09-15",
+    "budget": "USD 18000",
+    "compliance_notes": [
+      "需关注Amazon美妆类目成分、功效宣称和标签合规"
+    ],
+    "attachments": [
+      "sample_label.pdf"
+    ],
+    "risk_level": "normal",
+    "missing_fields": [],
+    "ai_summary": "客户来自United States，需求为精华液定制，功效诉求：保湿、提亮，配方方向：玻尿酸/泛醇/神经酰胺方向，包材：瓶器包装，规格：30ml，数量：5000，目标平台：Amazon，风险等级：normal。",
+    "ai_followup_questions": [],
+    "ai_next_action": "信息较完整，可进入研发/工艺审核并生成BOM草案。",
+    "bom_draft": {
+      "bom_id": "BOM-20260804131935",
+      "status": "approved",
+      "created_by": "sales",
+      "created_at": "2026-08-04 13:19:35",
+      "items": [
+        {
+          "material_code": "FORMULA-SERUM",
+          "material_name": "精华液半成品",
+          "spec": "精华液",
+          "quantity": 5000,
+          "unit": "批",
+          "usage": "内容物",
+          "need_purchase": true
+        },
+        {
+          "material_code": "BOTTLE-DROPPER",
+          "material_name": "滴管瓶",
+          "spec": "瓶器包装",
+          "quantity": 5000,
+          "unit": "个",
+          "usage": "内包材",
+          "need_purchase": true
+        },
+        {
+          "material_code": "BOX-COLOR",
+          "material_name": "彩盒",
+          "spec": "定制印刷",
+          "quantity": 5000,
+          "unit": "个",
+          "usage": "外包材",
+          "need_purchase": true
+        },
+        {
+          "material_code": "QC-TEST",
+          "material_name": "检测与留样",
+          "spec": "稳定性/微生物/外观检测",
+          "quantity": 1,
+          "unit": "批",
+          "usage": "质检合规",
+          "need_purchase": false
+        }
+      ],
+      "ai_note": "该BOM由AI根据品类、功效、剂型、规格、包材和数量生成，仅作为草案，必须经研发/工艺人员审核。",
+      "reviewer": "process_manager",
+      "reviewed_at": "2026-08-04 13:19:44",
+      "review_comment": ""
+    },
+    "bom_final": {
+      "bom_id": "BOM-20260804131935",
+      "status": "approved",
+      "created_by": "sales",
+      "created_at": "2026-08-04 13:19:35",
+      "items": [
+        {
+          "material_code": "FORMULA-SERUM",
+          "material_name": "精华液半成品",
+          "spec": "精华液",
+          "quantity": 5000,
+          "unit": "批",
+          "usage": "内容物",
+          "need_purchase": true
+        },
+        {
+          "material_code": "BOTTLE-DROPPER",
+          "material_name": "滴管瓶",
+          "spec": "瓶器包装",
+          "quantity": 5000,
+          "unit": "个",
+          "usage": "内包材",
+          "need_purchase": true
+        },
+        {
+          "material_code": "BOX-COLOR",
+          "material_name": "彩盒",
+          "spec": "定制印刷",
+          "quantity": 5000,
+          "unit": "个",
+          "usage": "外包材",
+          "need_purchase": true
+        },
+        {
+          "material_code": "QC-TEST",
+          "material_name": "检测与留样",
+          "spec": "稳定性/微生物/外观检测",
+          "quantity": 1,
+          "unit": "批",
+          "usage": "质检合规",
+          "need_purchase": false
+        }
+      ],
+      "ai_note": "该BOM由AI根据品类、功效、剂型、规格、包材和数量生成，仅作为草案，必须经研发/工艺人员审核。",
+      "reviewer": "process_manager",
+      "reviewed_at": "2026-08-04 13:19:44",
+      "review_comment": ""
+    },
+    "purchase_plan": {
+      "purchase_plan_id": "PP-20260804131944",
+      "project_id": "ODM-20260804-012",
+      "status": "pending",
+      "created_by": "process_manager",
+      "created_at": "2026-08-04 13:19:44",
+      "items": [
+        {
+          "material_code": "FORMULA-SERUM",
+          "material_name": "精华液半成品",
+          "spec": "精华液",
+          "quantity": 5000,
+          "unit": "批",
+          "usage": "内容物",
+          "supplier": "待采购确认",
+          "purchase_status": "pending"
+        },
+        {
+          "material_code": "BOTTLE-DROPPER",
+          "material_name": "滴管瓶",
+          "spec": "瓶器包装",
+          "quantity": 5000,
+          "unit": "个",
+          "usage": "内包材",
+          "supplier": "待采购确认",
+          "purchase_status": "pending"
+        },
+        {
+          "material_code": "BOX-COLOR",
+          "material_name": "彩盒",
+          "spec": "定制印刷",
+          "quantity": 5000,
+          "unit": "个",
+          "usage": "外包材",
+          "supplier": "待采购确认",
+          "purchase_status": "pending"
+        }
+      ]
+    }
+  },
+  {
+    "project_id": "ODM-20260804-013",
+    "status": "purchase_preparing",
+    "status_label": "采购准备",
+    "owner": "sales_amy",
+    "created_at": "2026-08-04 13:37:58",
+    "updated_at": "2026-08-04 14:13:04",
+    "decision_mode": "human_in_loop",
+    "requires_human_decision": false,
+    "current_human_task": "采购人员根据已审核BOM确认供应商、价格和交期。",
+    "automation_hint": "采购人员根据已审核BOM确认原料、包材、标签、外盒、供应商和到料周期。",
+    "source": "ai_structured_inquiry",
+    "platform": "Alibaba",
+    "customer_name": "Bella Beauty LLC",
+    "country": "United States",
+    "email": "buyer@example.com",
+    "original_text": "We need a hydrating brightening serum, 30ml bottle, 5000 pcs, for Amazon US. Please support OEM private label and gift box packaging.",
+    "translated_text": "We need a hydrating brightening serum, 30ml bottle, 5000 pcs, for Amazon US. Please support OEM private label and gift box packaging.",
+    "project_type": "美妆护肤品 OEM/ODM 定制",
+    "product_category": "精华液定制",
+    "target_marketplace": "Amazon",
+    "product_format": "精华液",
+    "efficacy_claims": [
+      "保湿",
+      "提亮"
+    ],
+    "formula_direction": "玻尿酸/泛醇/神经酰胺方向",
+    "packaging_requirement": "瓶器包装",
+    "spec": "30ml",
+    "quantity": 5000,
+    "moq": "",
+    "deadline": "2026-09-15",
+    "budget": "USD 18000",
+    "compliance_notes": [
+      "需关注Amazon美妆类目成分、功效宣称和标签合规"
+    ],
+    "attachments": [
+      "sample_label.pdf"
+    ],
+    "risk_level": "normal",
+    "missing_fields": [],
+    "ai_summary": "客户来自United States，需求为精华液定制，功效诉求：保湿、提亮，配方方向：玻尿酸/泛醇/神经酰胺方向，包材：瓶器包装，规格：30ml，数量：5000，目标平台：Amazon，风险等级：normal。",
+    "ai_followup_questions": [],
+    "ai_next_action": "信息较完整，可进入研发/工艺审核并生成BOM草案。",
+    "bom_draft": {
+      "bom_id": "BOM-20260804133803",
+      "status": "approved",
+      "created_by": "sales",
+      "created_at": "2026-08-04 13:38:03",
+      "items": [
+        {
+          "material_code": "FORMULA-SERUM",
+          "material_name": "精华液半成品",
+          "spec": "精华液",
+          "quantity": 5000,
+          "unit": "批",
+          "usage": "内容物",
+          "need_purchase": true
+        },
+        {
+          "material_code": "BOTTLE-DROPPER",
+          "material_name": "滴管瓶",
+          "spec": "瓶器包装",
+          "quantity": 5000,
+          "unit": "个",
+          "usage": "内包材",
+          "need_purchase": true
+        },
+        {
+          "material_code": "BOX-COLOR",
+          "material_name": "彩盒",
+          "spec": "定制印刷",
+          "quantity": 5000,
+          "unit": "个",
+          "usage": "外包材",
+          "need_purchase": true
+        },
+        {
+          "material_code": "QC-TEST",
+          "material_name": "检测与留样",
+          "spec": "稳定性/微生物/外观检测",
+          "quantity": 1,
+          "unit": "批",
+          "usage": "质检合规",
+          "need_purchase": false
+        }
+      ],
+      "ai_note": "该BOM由AI根据品类、功效、剂型、规格、包材和数量生成，仅作为草案，必须经研发/工艺人员审核。",
+      "reviewer": "process_manager",
+      "reviewed_at": "2026-08-04 14:13:04",
+      "review_comment": ""
+    },
+    "bom_final": {
+      "bom_id": "BOM-20260804133803",
+      "status": "approved",
+      "created_by": "sales",
+      "created_at": "2026-08-04 13:38:03",
+      "items": [
+        {
+          "material_code": "FORMULA-SERUM",
+          "material_name": "精华液半成品",
+          "spec": "精华液",
+          "quantity": 5000,
+          "unit": "批",
+          "usage": "内容物",
+          "need_purchase": true
+        },
+        {
+          "material_code": "BOTTLE-DROPPER",
+          "material_name": "滴管瓶",
+          "spec": "瓶器包装",
+          "quantity": 5000,
+          "unit": "个",
+          "usage": "内包材",
+          "need_purchase": true
+        },
+        {
+          "material_code": "BOX-COLOR",
+          "material_name": "彩盒",
+          "spec": "定制印刷",
+          "quantity": 5000,
+          "unit": "个",
+          "usage": "外包材",
+          "need_purchase": true
+        },
+        {
+          "material_code": "QC-TEST",
+          "material_name": "检测与留样",
+          "spec": "稳定性/微生物/外观检测",
+          "quantity": 1,
+          "unit": "批",
+          "usage": "质检合规",
+          "need_purchase": false
+        }
+      ],
+      "ai_note": "该BOM由AI根据品类、功效、剂型、规格、包材和数量生成，仅作为草案，必须经研发/工艺人员审核。",
+      "reviewer": "process_manager",
+      "reviewed_at": "2026-08-04 14:13:04",
+      "review_comment": ""
+    },
+    "purchase_plan": {
+      "purchase_plan_id": "PP-20260804141304",
+      "project_id": "ODM-20260804-013",
+      "status": "pending",
+      "created_by": "process_manager",
+      "created_at": "2026-08-04 14:13:04",
+      "items": [
+        {
+          "material_code": "FORMULA-SERUM",
+          "material_name": "精华液半成品",
+          "spec": "精华液",
+          "quantity": 5000,
+          "unit": "批",
+          "usage": "内容物",
+          "supplier": "待采购确认",
+          "purchase_status": "pending"
+        },
+        {
+          "material_code": "BOTTLE-DROPPER",
+          "material_name": "滴管瓶",
+          "spec": "瓶器包装",
+          "quantity": 5000,
+          "unit": "个",
+          "usage": "内包材",
+          "supplier": "待采购确认",
+          "purchase_status": "pending"
+        },
+        {
+          "material_code": "BOX-COLOR",
+          "material_name": "彩盒",
+          "spec": "定制印刷",
+          "quantity": 5000,
+          "unit": "个",
+          "usage": "外包材",
+          "supplier": "待采购确认",
+          "purchase_status": "pending"
+        }
+      ]
+    }
+  },
+  {
+    "project_id": "ODM-20260804-014",
+    "status": "inquiry_received",
+    "status_label": "已接收询盘",
+    "owner": "sales_ben",
+    "created_at": "2026-08-04 14:35:45",
+    "updated_at": "2026-08-04 14:35:45",
+    "decision_mode": "human_in_loop",
+    "requires_human_decision": true,
+    "current_human_task": "销售确认客户需求完整性，并判断是否进入跟进。",
+    "automation_hint": "AI已完成询盘归集与需求结构化，请销售跟进确认。",
+    "source": "ai_structured_inquiry",
+    "platform": "Alibaba",
+    "customer_name": "Bella Beauty LLC",
+    "country": "United States",
+    "email": "buyer@example.com",
+    "original_text": "We need a hydrating brightening serum, 30ml bottle, 5000 pcs, for Amazon US. Please support OEM private label and gift box packaging.",
+    "translated_text": "We need a hydrating brightening serum, 30ml bottle, 5000 pcs, for Amazon US. Please support OEM private label and gift box packaging.",
+    "project_type": "美妆护肤品 OEM/ODM 定制",
+    "product_category": "精华液定制",
+    "target_marketplace": "Amazon",
+    "product_format": "精华液",
+    "efficacy_claims": [
+      "保湿",
+      "提亮"
+    ],
+    "formula_direction": "玻尿酸/泛醇/神经酰胺方向",
+    "packaging_requirement": "瓶器包装",
+    "spec": "30ml",
+    "quantity": 5000,
+    "moq": "",
+    "deadline": "2026-09-15",
+    "budget": "USD 18000",
+    "compliance_notes": [
+      "需关注Amazon美妆类目成分、功效宣称和标签合规"
+    ],
+    "attachments": [
+      "sample_label.pdf"
+    ],
+    "risk_level": "normal",
+    "missing_fields": [],
+    "ai_summary": "客户来自United States，需求为精华液定制，功效诉求：保湿、提亮，配方方向：玻尿酸/泛醇/神经酰胺方向，包材：瓶器包装，规格：30ml，数量：5000，目标平台：Amazon，风险等级：normal。",
+    "ai_followup_questions": [],
+    "ai_next_action": "信息较完整，可进入研发/工艺审核并生成BOM草案。"
+  },
+  {
+    "project_id": "ODM-20260812-015",
+    "status": "inquiry_received",
+    "status_label": "已接收询盘",
+    "owner": "sales_cindy",
+    "created_at": "2026-08-12 22:47:00",
+    "updated_at": "2026-08-12 22:47:00",
+    "decision_mode": "human_in_loop",
+    "requires_human_decision": true,
+    "current_human_task": "销售确认客户需求完整性，并判断是否进入跟进。",
+    "automation_hint": "AI已完成询盘归集与需求结构化，请销售跟进确认。",
+    "source": "ai_structured_inquiry",
+    "platform": "Alibaba",
+    "customer_name": "Bella Beauty LLC",
+    "country": "United States",
+    "email": "buyer@example.com",
+    "original_text": "We need a hydrating brightening serum, 30ml bottle, 5000 pcs, for Amazon US. Please support OEM private label and gift box packaging.",
+    "translated_text": "We need a hydrating brightening serum, 30ml bottle, 5000 pcs, for Amazon US. Please support OEM private label and gift box packaging.",
+    "project_type": "美妆护肤品 OEM/ODM 定制",
+    "product_category": "精华液定制",
+    "target_marketplace": "Amazon",
+    "product_format": "精华液",
+    "efficacy_claims": [
+      "保湿",
+      "提亮"
+    ],
+    "formula_direction": "玻尿酸/泛醇/神经酰胺方向",
+    "packaging_requirement": "瓶器包装",
+    "spec": "30ml",
+    "quantity": 5000,
+    "moq": "",
+    "deadline": "2026-09-15",
+    "budget": "USD 18000",
+    "compliance_notes": [
+      "需关注Amazon美妆类目成分、功效宣称和标签合规"
+    ],
+    "attachments": [
+      "sample_label.pdf"
+    ],
+    "risk_level": "normal",
+    "missing_fields": [],
+    "ai_summary": "客户来自United States，需求为精华液定制，功效诉求：保湿、提亮，配方方向：玻尿酸/泛醇/神经酰胺方向，包材：瓶器包装，规格：30ml，数量：5000，目标平台：Amazon，风险等级：normal。",
+    "ai_followup_questions": [],
+    "ai_next_action": "信息较完整，可进入研发/工艺审核并生成BOM草案。"
+  }
+]

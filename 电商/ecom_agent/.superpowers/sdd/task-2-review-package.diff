@@ -1,0 +1,259 @@
+=== COMMITS 96a146a..HEAD ===
+0201afe feat(sync): Task2 add reconcile engine (order_vs_payment + ad_roas)
+
+=== STAT ===
+ core/reconcile/__init__.py            |  1 +
+ core/reconcile/ad_roas.py             | 60 ++++++++++++++++++++++++++++++++
+ core/reconcile/base.py                | 25 ++++++++++++++
+ core/reconcile/order_vs_payment.py    | 64 +++++++++++++++++++++++++++++++++++
+ tests/test_reconcile_order_payment.py | 32 ++++++++++++++++++
+ tests/test_reconcile_roas.py          | 28 +++++++++++++++
+ 6 files changed, 210 insertions(+)
+
+=== FULL DIFF -U10 ===
+diff --git a/core/reconcile/__init__.py b/core/reconcile/__init__.py
+new file mode 100644
+index 0000000..b372ccd
+--- /dev/null
++++ b/core/reconcile/__init__.py
+@@ -0,0 +1 @@
++"""M5 对账引擎"""
+diff --git a/core/reconcile/ad_roas.py b/core/reconcile/ad_roas.py
+new file mode 100644
+index 0000000..03daf9a
+--- /dev/null
++++ b/core/reconcile/ad_roas.py
+@@ -0,0 +1,60 @@
++"""C 规则：广告 ROAS
++
++按 SKU 聚合：广告花费 vs 该 SKU 订单收入
++ROAS = revenue / ad_spend
++- ROAS < 1.0 = 亏损（high，立即停投）
++- ROAS 1.0-2.0 = 持平偏弱（medium，观察）
++- ROAS > 2.0 = 正常（不产生 diff）
++"""
++from __future__ import annotations
++from collections import defaultdict
++from core.reconcile.base import BaseReconciler, ReconcileDiff
++
++
++class AdRoasReconciler(BaseReconciler):
++    rule = "ad_roas"
++
++    def __init__(self, low_threshold: float = 1.0, medium_threshold: float = 2.0):
++        self._low = low_threshold
++        self._medium = medium_threshold
++
++    def reconcile(self, ad_spends: list[dict], orders: list[dict]) -> list[ReconcileDiff]:
++        spend_by_sku: dict[str, float] = defaultdict(float)
++        for ad in ad_spends:
++            spend_by_sku[ad["sku"]] += float(ad.get("spend", 0.0))
++
++        revenue_by_sku: dict[str, float] = defaultdict(float)
++        for o in orders:
++            revenue_by_sku[o["sku"]] += float(o.get("amount", 0.0))
++
++        diffs: list[ReconcileDiff] = []
++        for sku, spend in spend_by_sku.items():
++            revenue = revenue_by_sku.get(sku, 0.0)
++            if spend <= 0:
++                continue
++            roas = revenue / spend
++
++            if roas < self._low:
++                diffs.append(ReconcileDiff(
++                    rule=self.rule,
++                    platform="google_ads",
++                    diff_key=sku,
++                    diff_type="low_roas",
++                    expected=spend,
++                    actual=revenue,
++                    severity="high",
++                    detail={"roas": round(roas, 3), "reason": f"ROAS={roas:.2f} < 1.0 亏损广告，建议立即停投"},
++                ))
++            elif roas < self._medium:
++                diffs.append(ReconcileDiff(
++                    rule=self.rule,
++                    platform="google_ads",
++                    diff_key=sku,
++                    diff_type="low_roas",
++                    expected=spend,
++                    actual=revenue,
++                    severity="medium",
++                    detail={"roas": round(roas, 3), "reason": f"ROAS={roas:.2f} 持平偏弱，建议观察"},
++                ))
++
++        return diffs
+diff --git a/core/reconcile/base.py b/core/reconcile/base.py
+new file mode 100644
+index 0000000..f83fa34
+--- /dev/null
++++ b/core/reconcile/base.py
+@@ -0,0 +1,25 @@
++"""对账引擎基类与数据结构"""
++from __future__ import annotations
++from dataclasses import dataclass, field
++from typing import Any
++
++
++@dataclass
++class ReconcileDiff:
++    """一条对账差异"""
++    rule: str
++    platform: str
++    diff_key: str
++    diff_type: str
++    expected: float = 0.0
++    actual: float = 0.0
++    severity: str = "low"
++    detail: dict[str, Any] = field(default_factory=dict)
++
++
++class BaseReconciler:
++    """对账规则基类"""
++    rule: str = "base"
++
++    def reconcile(self, *args, **kwargs) -> list[ReconcileDiff]:
++        raise NotImplementedError
+diff --git a/core/reconcile/order_vs_payment.py b/core/reconcile/order_vs_payment.py
+new file mode 100644
+index 0000000..81ddcd0
+--- /dev/null
++++ b/core/reconcile/order_vs_payment.py
+@@ -0,0 +1,64 @@
++"""A 规则：订单 vs 支付
++
++3 类差异：
++1. 缺支付（订单有但支付无）→ high
++2. 多余支付（支付有但订单无）→ medium
++3. 金额不一致（|差|>0.01）→ high
++"""
++from __future__ import annotations
++from core.reconcile.base import BaseReconciler, ReconcileDiff
++
++
++class OrderVsPaymentReconciler(BaseReconciler):
++    rule = "order_vs_payment"
++
++    def reconcile(self, orders: list[dict], payments: list[dict]) -> list[ReconcileDiff]:
++        diffs: list[ReconcileDiff] = []
++        order_map = {o["platform_order_id"]: o for o in orders}
++        payment_map = {p["platform_order_id"]: p for p in payments}
++
++        # 1. 缺支付
++        for oid, order in order_map.items():
++            if oid not in payment_map:
++                diffs.append(ReconcileDiff(
++                    rule=self.rule,
++                    platform=order.get("platform", "unknown"),
++                    diff_key=oid,
++                    diff_type="missing_payment",
++                    expected=order.get("amount", 0.0),
++                    actual=0.0,
++                    severity="high",
++                    detail={"reason": "订单存在但支付记录缺失", "order": order},
++                ))
++
++        # 2. 多余支付
++        for pid, payment in payment_map.items():
++            if pid not in order_map:
++                diffs.append(ReconcileDiff(
++                    rule=self.rule,
++                    platform=payment.get("platform", "unknown"),
++                    diff_key=pid,
++                    diff_type="extra_payment",
++                    expected=0.0,
++                    actual=payment.get("amount", 0.0),
++                    severity="medium",
++                    detail={"reason": "支付存在但订单缺失（疑似退款时序错乱）", "payment": payment},
++                ))
++
++        # 3. 金额不一致
++        for oid in order_map.keys() & payment_map.keys():
++            o_amt = float(order_map[oid].get("amount", 0.0))
++            p_amt = float(payment_map[oid].get("amount", 0.0))
++            if abs(o_amt - p_amt) > 0.01:
++                diffs.append(ReconcileDiff(
++                    rule=self.rule,
++                    platform=order_map[oid].get("platform", "unknown"),
++                    diff_key=oid,
++                    diff_type="amount_mismatch",
++                    expected=o_amt,
++                    actual=p_amt,
++                    severity="high",
++                    detail={"reason": f"金额差异 {o_amt - p_amt:.2f}"},
++                ))
++
++        return diffs
+diff --git a/tests/test_reconcile_order_payment.py b/tests/test_reconcile_order_payment.py
+new file mode 100644
+index 0000000..80cc654
+--- /dev/null
++++ b/tests/test_reconcile_order_payment.py
+@@ -0,0 +1,32 @@
++from core.reconcile.order_vs_payment import OrderVsPaymentReconciler
++
++
++def test_no_diff_when_all_match():
++    orders = [{"platform":"amazon","platform_order_id":"O1","amount":100.0,"sku":"A"}]
++    payments = [{"platform":"amazon","platform_order_id":"O1","amount":100.0}]
++    assert OrderVsPaymentReconciler().reconcile(orders, payments) == []
++
++
++def test_missing_payment_high():
++    orders = [{"platform":"amazon","platform_order_id":"O1","amount":100.0,"sku":"A"}]
++    diffs = OrderVsPaymentReconciler().reconcile(orders, [])
++    assert len(diffs) == 1
++    assert diffs[0].diff_type == "missing_payment"
++    assert diffs[0].severity == "high"
++
++
++def test_extra_payment_medium():
++    payments = [{"platform":"amazon","platform_order_id":"P1","amount":50.0}]
++    diffs = OrderVsPaymentReconciler().reconcile([], payments)
++    assert len(diffs) == 1
++    assert diffs[0].diff_type == "extra_payment"
++    assert diffs[0].severity == "medium"
++
++
++def test_amount_mismatch_high():
++    orders = [{"platform":"amazon","platform_order_id":"O1","amount":100.0,"sku":"A"}]
++    payments = [{"platform":"amazon","platform_order_id":"O1","amount":99.0}]
++    diffs = OrderVsPaymentReconciler().reconcile(orders, payments)
++    assert len(diffs) == 1
++    assert diffs[0].diff_type == "amount_mismatch"
++    assert diffs[0].severity == "high"
+diff --git a/tests/test_reconcile_roas.py b/tests/test_reconcile_roas.py
+new file mode 100644
+index 0000000..b7a1e61
+--- /dev/null
++++ b/tests/test_reconcile_roas.py
+@@ -0,0 +1,28 @@
++from core.reconcile.ad_roas import AdRoasReconciler
++
++
++def test_roas_loss_high():
++    diffs = AdRoasReconciler().reconcile(
++        [{"sku":"A","spend":100.0}],
++        [{"sku":"A","amount":30.0}],
++    )
++    assert len(diffs) == 1
++    assert diffs[0].severity == "high"
++    assert diffs[0].detail["roas"] == 0.3
++
++
++def test_roas_medium():
++    diffs = AdRoasReconciler().reconcile(
++        [{"sku":"A","spend":100.0}],
++        [{"sku":"A","amount":150.0}],
++    )
++    assert len(diffs) == 1
++    assert diffs[0].severity == "medium"
++
++
++def test_roas_normal_no_diff():
++    diffs = AdRoasReconciler().reconcile(
++        [{"sku":"A","spend":100.0}],
++        [{"sku":"A","amount":600.0}],
++    )
++    assert diffs == []

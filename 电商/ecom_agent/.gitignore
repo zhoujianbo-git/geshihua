@@ -1,0 +1,53 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+.coverage.*
+
+# 虚拟环境
+venv/
+.venv/
+env/
+ENV/
+
+# 环境变量（.env.dev 为 placeholder 可提交，生产配置与真实密钥排除）
+.env
+.env.prod
+.env.local
+
+# 日志与运行时数据（由 ensure_dirs() 自动创建）
+logs/runtime/*
+logs/llm_call/*
+logs/n8n_call/*
+logs/error/*
+!logs/**/.gitkeep
+
+storage/checkpoints/*
+storage/temp_cache/*
+storage/upload/*
+storage/sync_mock/
+storage/sync_data.db
+storage/sync_data.db-journal
+!storage/**/.gitkeep
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# 系统
+.DS_Store
+Thumbs.db
+
+.hermes/
+
+storage/embedding_model/

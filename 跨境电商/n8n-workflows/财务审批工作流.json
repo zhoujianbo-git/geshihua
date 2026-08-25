@@ -1,0 +1,209 @@
+{
+  "name": "财务审批工作流",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "finance/approval",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "node-finance-webhook",
+      "name": "接收采购审批数据 (Webhook)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "finance-approval"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8003/api/v1/finance/receive-procurement",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": { "timeout": 10000 }
+      },
+      "id": "node-receive",
+      "name": "① 接收采购数据",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8003/api/v1/finance/budget-check",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ review_id: $('接收采购审批数据 (Webhook)').item.json.review_id }) }}",
+        "options": { "timeout": 30000 }
+      },
+      "id": "node-budget",
+      "name": "② 预算校验 + AI分析",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [720, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8003/api/v1/finance/send-finance-review",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ review_id: $('接收采购审批数据 (Webhook)').item.json.review_id, budget_result: $json.data }) }}",
+        "options": { "timeout": 15000 }
+      },
+      "id": "node-send-review",
+      "name": "③ 发送飞书复核卡片",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [960, 300]
+    },
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "finance/review-done",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "node-wait-callback",
+      "name": "④ 等待财务主管审批",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [1200, 300],
+      "webhookId": "finance-review-done"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.data?.status || $json.status }}",
+              "value2": "approved"
+            }
+          ]
+        }
+      },
+      "id": "node-if-approved",
+      "name": "⑤ 判断审批结果",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1440, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8003/api/v1/finance/payment",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ review_id: $('接收采购审批数据 (Webhook)').item.json.review_id, amount: $('接收采购审批数据 (Webhook)').item.json.total_cost || 0, payment_method: 'bank_transfer' }) }}",
+        "options": { "timeout": 10000 }
+      },
+      "id": "node-payment",
+      "name": "⑥ 拨款处理",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1680, 220]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8003/api/v1/finance/ledger",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ review_id: $('接收采购审批数据 (Webhook)').item.json.review_id, amount: $('接收采购审批数据 (Webhook)').item.json.total_cost || 0 }) }}",
+        "options": { "timeout": 10000 }
+      },
+      "id": "node-ledger",
+      "name": "⑦ 记账",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1920, 220]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8003/api/v1/finance/archive",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ review_id: $('接收采购审批数据 (Webhook)').item.json.review_id }) }}",
+        "options": { "timeout": 10000 }
+      },
+      "id": "node-archive",
+      "name": "⑧ 归档",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2160, 220]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [{
+            "id": "final-msg",
+            "name": "message",
+            "value": "=✅ 财务流程完成：{{ $('接收采购审批数据 (Webhook)').item.json.review_id }}",
+            "type": "string"
+          }]
+        }
+      },
+      "id": "node-complete",
+      "name": "流程完成",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [2400, 220]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [{
+            "id": "reject-msg",
+            "name": "message",
+            "value": "=❌ 财务驳回：{{ $('接收采购审批数据 (Webhook)').item.json.review_id }}",
+            "type": "string"
+          }]
+        }
+      },
+      "id": "node-rejected",
+      "name": "已驳回",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1680, 400]
+    }
+  ],
+  "connections": {
+    "接收采购审批数据 (Webhook)": {
+      "main": [[{ "node": "① 接收采购数据", "type": "main", "index": 0 }]]
+    },
+    "① 接收采购数据": {
+      "main": [[{ "node": "② 预算校验 + AI分析", "type": "main", "index": 0 }]]
+    },
+    "② 预算校验 + AI分析": {
+      "main": [[{ "node": "③ 发送飞书复核卡片", "type": "main", "index": 0 }]]
+    },
+    "③ 发送飞书复核卡片": {
+      "main": [[{ "node": "④ 等待财务主管审批", "type": "main", "index": 0 }]]
+    },
+    "④ 等待财务主管审批": {
+      "main": [[{ "node": "⑤ 判断审批结果", "type": "main", "index": 0 }]]
+    },
+    "⑤ 判断审批结果": {
+      "main": [
+        [{ "node": "⑥ 拨款处理", "type": "main", "index": 0 }],
+        [{ "node": "已驳回", "type": "main", "index": 0 }]
+      ]
+    },
+    "⑥ 拨款处理": {
+      "main": [[{ "node": "⑦ 记账", "type": "main", "index": 0 }]]
+    },
+    "⑦ 记账": {
+      "main": [[{ "node": "⑧ 归档", "type": "main", "index": 0 }]]
+    },
+    "⑧ 归档": {
+      "main": [[{ "node": "流程完成", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" },
+  "pinData": {},
+  "version": "2.0"
+}

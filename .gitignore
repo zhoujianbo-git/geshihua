@@ -1,0 +1,57 @@
+# ===== 密钥与环境变量（绝不入库）=====
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.n8n_cookies.txt
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ===== Node / 前端构建产物 =====
+node_modules/
+dist/
+
+# ===== 日志与运行时数据 =====
+logs/
+*.log
+
+# ===== 数据库与向量库存储 =====
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.old_backup
+*.db
+*.db-journal
+storage/chromadb/
+storage/n8n_db_backup/
+.tmp_n8n/
+
+# ===== 压缩包 =====
+*.zip
+
+# ===== 工具 / IDE 产物 =====
+.workbuddy/
+.zcode/
+.vscode/
+.idea/
+.git.bak/
+.DS_Store
+Thumbs.db
+
+# ===== 第三方源码副本（LlamaIndex），保留自己的 data 知识文档 =====
+车间智能协同demo/LlamaIndex/*
+!车间智能协同demo/LlamaIndex/llama_index-main/
+车间智能协同demo/LlamaIndex/llama_index-main/*
+!车间智能协同demo/LlamaIndex/llama_index-main/data/
+
+# ===== 第三方源码副本（BOSS直聘抓取器，GitHub 公开仓库原样克隆）=====
+岗位信息抓取/external/boss-zhipin-scraper/

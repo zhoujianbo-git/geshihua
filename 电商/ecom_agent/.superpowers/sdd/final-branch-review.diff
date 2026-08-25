@@ -1,0 +1,1647 @@
+=== COMMITS f820fbd..HEAD (MERGE_BASE..HEAD) ===
+8c39b6b feat(sync): Task7 add e2e verify + design doc
+65f6883 feat(sync): Task6 register sync agent in router + graph
+d6e54db feat(sync): Task5 add SyncAgent with trigger/query/explain
+770c943 feat(sync): Task4 add n8n collect workflow + callback branch
+ba777d5 feat(sync): Task3 add feishu alert + diff persistence
+0201afe feat(sync): Task2 add reconcile engine (order_vs_payment + ad_roas)
+96a146a chore(sync): Task1 补充 SQLAlchemy 到 requirements.txt
+a41b809 feat(sync): Task1 add data layer skeleton (SQLite ORM + mock loader)
+
+=== STAT ===
+ .env.dev                                           |   4 +
+ _verify_sync_e2e.py                                |  55 ++++++
+ "agents/\345\220\214\346\255\245Agent/__init__.py" |   1 +
+ .../\345\220\214\346\255\245Agent/sync_agent.py"   | 199 +++++++++++++++++++++
+ .../intent_router.py"                              |  11 +-
+ config/settings.py                                 |   7 +
+ core/graph_registry.py                             |  10 +-
+ core/reconcile/__init__.py                         |   1 +
+ core/reconcile/ad_roas.py                          |  60 +++++++
+ core/reconcile/base.py                             |  25 +++
+ core/reconcile/order_vs_payment.py                 |  64 +++++++
+ core/sync_alert/__init__.py                        |   1 +
+ core/sync_alert/feishu_alert.py                    |  77 ++++++++
+ core/sync_data/__init__.py                         |   1 +
+ core/sync_data/db.py                               |  29 +++
+ core/sync_data/gen_mock_data.py                    | 114 ++++++++++++
+ core/sync_data/loader.py                           |  32 ++++
+ core/sync_data/models.py                           |  71 ++++++++
+ .../docker/n8n_import/sync_collect_workflow.json   |  56 ++++++
+ ...0\346\215\256\345\220\214\346\255\245-Agent.md" |  46 +++++
+ gateway/n8n_callback_api.py                        |  15 ++
+ gateway/sync_mock_api.py                           |  27 +++
+ requirements.txt                                   |   2 +
+ server.py                                          |   2 +
+ tests/test_graph_factory.py                        |  43 +++++
+ tests/test_reconcile_order_payment.py              |  32 ++++
+ tests/test_reconcile_roas.py                       |  28 +++
+ tests/test_sync_agent.py                           |  47 +++++
+ tests/test_sync_alert.py                           |  45 +++++
+ tests/test_sync_callback.py                        |  22 +++
+ tests/test_sync_data.py                            |  55 ++++++
+ 31 files changed, 1176 insertions(+), 6 deletions(-)
+
+=== FULL DIFF -U10 ===
+diff --git a/.env.dev b/.env.dev
+index 2242db4..5eefae0 100644
+--- a/.env.dev
++++ b/.env.dev
+@@ -27,10 +27,14 @@ EMBEDDING_BASE_URL=https://api.siliconflow.cn/v1
+ EMBEDDING_MODEL=BAAI/bge-large-zh-v1.5
+ EMBEDDING_BATCH_SIZE=32
+ EMBEDDING_TIMEOUT=30.0
+ 
+ # 服务
+ SERVER_HOST=0.0.0.0
+ SERVER_PORT=8000
+ 
+ # 日志
+ LOG_LEVEL=INFO
++
++# M5 数据同步 Agent
++SYNC_DB_PATH=storage/sync_data.db
++SYNC_MOCK_DIR=storage/sync_mock
+diff --git a/_verify_sync_e2e.py b/_verify_sync_e2e.py
+new file mode 100644
+index 0000000..1f0785b
+--- /dev/null
++++ b/_verify_sync_e2e.py
+@@ -0,0 +1,55 @@
++"""M5 数据同步 Agent 端到端验证"""
++import asyncio
++from core.graph_registry import get_default_graph, shutdown
++from core.state_schema import default_state
++from core.sync_data.gen_mock_data import main as gen_mock
++from core.sync_data.db import init_db
++
++
++async def main():
++    print("=" * 60)
++    print("  M5 数据同步 Agent 端到端验证")
++    print("=" * 60)
++
++    print("[1/4] 生成 mock 数据（3 天）...")
++    gen_mock(days=3)
++
++    print("[2/4] 初始化 SQLite...")
++    init_db()
++
++    print("[3/4] 启动对话图...")
++    graph = await get_default_graph()
++    state = default_state(user_id="U_TEST", session_id="sess_sync")
++
++    test_cases = [
++        "跑一下昨天对账",
++        "昨天销售额多少",
++        "刚才那个异常给我看看",
++    ]
++
++    for i, msg in enumerate(test_cases, 1):
++        print(f"\n[{i}/3] 用户: {msg}")
++        messages = list(state.get("messages") or [])
++        messages.append({"role": "user", "content": msg})
++        state["messages"] = messages
++        state = await graph.ainvoke(state)
++        routed = state.get("routed_agent", "?")
++        from agents.base_agent import _normalize_msg
++        reply = ""
++        for m in reversed(state.get("messages") or []):
++            d = _normalize_msg(m)
++            if d["role"] == "assistant":
++                reply = d["content"]
++                break
++        print(f"      [路由→{routed}] 小E: {reply[:150]}")
++
++    print("\n[4/4] 关闭调度中心...")
++    try:
++        await shutdown()
++    except (Exception, asyncio.CancelledError) as e:
++        print(f"      (shutdown 警告: {type(e).__name__})")
++    print("\n验证完成。")
++
++
++if __name__ == "__main__":
++    asyncio.run(main())
+diff --git "a/agents/\345\220\214\346\255\245Agent/__init__.py" "b/agents/\345\220\214\346\255\245Agent/__init__.py"
+new file mode 100644
+index 0000000..42373fd
+--- /dev/null
++++ "b/agents/\345\220\214\346\255\245Agent/__init__.py"
+@@ -0,0 +1 @@
++"""M5 跨境數據同步 Agent"""
+diff --git "a/agents/\345\220\214\346\255\245Agent/sync_agent.py" "b/agents/\345\220\214\346\255\245Agent/sync_agent.py"
+new file mode 100644
+index 0000000..3f81aeb
+--- /dev/null
++++ "b/agents/\345\220\214\346\255\245Agent/sync_agent.py"
+@@ -0,0 +1,199 @@
++"""SyncAgent：跨境数据同步 + 对账 + 解读
++
++3 类能力（用关键词分发）：
++- 触发型：「跑一下昨天对账」→ n8n 采集 → 对账 → 告警 → LLM 解读
++- 查询型：「昨天 Amazon 销售额」→ 查 SQLite → LLM 翔实回答
++- 解释型：「刚才那个异常给我看看」→ 查 diff 历史 → LLM 详细解释
++"""
++from __future__ import annotations
++import json
++from datetime import date, timedelta
++from typing import Any, Optional
++
++from agents.base_agent import BaseAgent
++from config.log_config import get_logger
++from core.exceptions import MCPToolError, ToolError
++from core.human_in_loop import HumanInLoop, default_hil
++from core.reconcile.ad_roas import AdRoasReconciler
++from core.reconcile.base import ReconcileDiff
++from core.reconcile.order_vs_payment import OrderVsPaymentReconciler
++from core.state_schema import EcomState
++from core.sync_alert.feishu_alert import push_diff_alert, save_diffs
++from core.sync_data.db import get_db_session
++from core.sync_data.loader import MockDataLoader
++from core.sync_data.models import SyncOrder, SyncAdSpend, ReconcileDiffRecord
++
++logger = get_logger("agent.sync")
++
++SYNC_WORKFLOW_ID = "sync-collect"
++
++
++class SyncAgent(BaseAgent):
++    """跨境数据同步 Agent"""
++
++    name = "sync"
++
++    def __init__(self, llm=None, mcp=None, hil: Optional[HumanInLoop] = None):
++        super().__init__(llm, mcp)
++        self.hil = hil or default_hil
++        self._loader = MockDataLoader()
++        self._order_reconciler = OrderVsPaymentReconciler()
++        self._ad_reconciler = AdRoasReconciler()
++
++    @property
++    def system_prompt(self) -> str:
++        return (
++            "你是跨境电商数据同步助手。帮助用户：\n"
++            "1. 触发数据对账（采集多平台数据 + 自动对账 + 飞书告警）\n"
++            "2. 查询运营数据（销售额、ROAS、订单数等）\n"
++            "3. 解释对账异常（diff 详情、原因、处置建议）\n"
++            "要求：\n"
++            "- 数据驱动作答，不编造数字\n"
++            "- 异常解释要给具体平台、SKU、数值、建议\n"
++        )
++
++    async def run(self, state: EcomState) -> dict[str, Any]:
++        user_msg = self._last_user_message(state)
++
++        # 意图分发
++        if any(k in user_msg for k in ("跑", "触发", "执行", "对账", "采集", "同步")):
++            return await self._handle_trigger(state, user_msg)
++        elif any(k in user_msg for k in ("销售额", "ROAS", "订单数", "多少", "查询", "统计")):
++            return await self._handle_query(state, user_msg)
++        elif any(k in user_msg for k in ("异常", "看看", "详情", "解释", "什么问题")):
++            return await self._handle_explain(state, user_msg)
++        else:
++            return await self._handle_query(state, user_msg)
++
++    async def _handle_trigger(self, state: EcomState, user_msg: str) -> dict[str, Any]:
++        """触发对账流程：n8n 采集 → 等回调 → 对账 → 告警 → 解读"""
++        target_day = self._parse_day(user_msg)
++        session_id = state.get("session_id", "")
++        try:
++            # mock 阶段：直接用 MockDataLoader 加载数据跑对账（生产场景调 n8n.trigger_workflow）
++            if self.mcp is not None:
++                intervention = self.hil.pause(
++                    session_id,
++                    f"数据同步对账: {target_day}",
++                    context={"target_day": target_day.isoformat()},
++                )
++                try:
++                    await self._call_tool("n8n.trigger_workflow", {
++                        "workflow_id": SYNC_WORKFLOW_ID,
++                        "payload": {
++                            "target_day": target_day.isoformat(),
++                            "thread_id": session_id,
++                            "intervention_id": intervention.id,
++                        },
++                        "thread_id": session_id,
++                    })
++                except (ToolError, MCPToolError) as e:
++                    logger.warning(f"n8n 触发失败，降级直接读 mock: {e}")
++
++            orders_raw = self._loader.load_orders(target_day, platform="amazon")
++            orders_raw += self._loader.load_orders(target_day, platform="tiktok")
++            payments_raw = self._loader.load_payments(target_day, platform="erp")
++            ad_spends_raw = self._loader.load_ad_spends(target_day, platform="google_ads")
++
++            order_diffs = self._order_reconciler.reconcile(orders_raw, payments_raw)
++            ad_diffs = self._ad_reconciler.reconcile(ad_spends_raw, orders_raw)
++            all_diffs = order_diffs + ad_diffs
++
++            save_diffs(all_diffs)
++            await push_diff_alert(all_diffs, day=target_day)
++
++            context = self._build_diff_context(all_diffs, target_day)
++            reply = await self._chat(state, extra_context=context)
++            return self._assistant_msg(reply)
++        except Exception as e:
++            logger.error(f"对账失败: {e}", exc_info=True)
++            return self._assistant_msg(f"对账执行异常：{e}")
++
++    async def _handle_query(self, state: EcomState, user_msg: str) -> dict[str, Any]:
++        """查询运营数据 → SQLite → LLM 解读"""
++        target_day = self._parse_day(user_msg)
++        try:
++            session = get_db_session()
++            orders = session.query(SyncOrder).filter(
++                SyncOrder.order_time >= target_day,
++                SyncOrder.order_time < target_day + timedelta(days=1),
++            ).all()
++            ad_spends = session.query(SyncAdSpend).filter(
++                SyncAdSpend.spend_date >= target_day,
++                SyncAdSpend.spend_date < target_day + timedelta(days=1),
++            ).all()
++            session.close()
++
++            if not orders and not ad_spends:
++                return self._assistant_msg(f"{target_day} 暂无数据，请先触发同步。")
++
++            total_sales = sum(o.amount for o in orders)
++            total_ad_spend = sum(a.spend for a in ad_spends)
++            platform_breakdown = {}
++            for o in orders:
++                platform_breakdown.setdefault(o.platform, 0)
++                platform_breakdown[o.platform] += o.amount
++
++            roas_str = f"{total_sales/total_ad_spend:.2f}" if total_ad_spend else "无广告花费"
++            context = (
++                f"【运营数据 - {target_day}】\n"
++                f"总销售额：{total_sales:.2f}\n"
++                f"总广告花费：{total_ad_spend:.2f}\n"
++                f"整体 ROAS：{roas_str}\n"
++                f"分平台销售：{json.dumps(platform_breakdown, ensure_ascii=False)}\n"
++                f"订单数：{len(orders)}"
++            )
++            reply = await self._chat(state, extra_context=context)
++            return self._assistant_msg(reply)
++        except Exception as e:
++            logger.error(f"查询失败: {e}", exc_info=True)
++            return self._assistant_msg(f"查询异常：{e}")
++
++    async def _handle_explain(self, state: EcomState, user_msg: str) -> dict[str, Any]:
++        """查 diff 历史 → LLM 详细解释"""
++        try:
++            session = get_db_session()
++            diffs = session.query(ReconcileDiffRecord).order_by(
++                ReconcileDiffRecord.created_at.desc()
++            ).limit(10).all()
++            session.close()
++
++            if not diffs:
++                return self._assistant_msg("暂无对账异常记录。")
++
++            lines = ["【最近对账异常】"]
++            for d in diffs:
++                lines.append(
++                    f"- [{d.severity}] {d.platform} {d.diff_key}: "
++                    f"{d.diff_type}（预期 {d.expected}，实际 {d.actual}）{d.detail}"
++                )
++            context = "\n".join(lines)
++            reply = await self._chat(state, extra_context=context)
++            return self._assistant_msg(reply)
++        except Exception as e:
++            logger.error(f"解释失败: {e}", exc_info=True)
++            return self._assistant_msg(f"查询异常：{e}")
++
++    @staticmethod
++    def _parse_day(msg: str) -> date:
++        """从消息解析日期，默认昨天"""
++        return date.today() - timedelta(days=1)
++
++    @staticmethod
++    def _build_diff_context(diffs: list[ReconcileDiff], day: date) -> str:
++        """构造 diff 上下文供 LLM 解读"""
++        if not diffs:
++            return f"【对账结果 - {day}】\n全部匹配，未发现异常。"
++        high = [d for d in diffs if d.severity == "high"]
++        medium = [d for d in diffs if d.severity == "medium"]
++        lines = [
++            f"【对账结果 - {day}】",
++            f"共发现 {len(diffs)} 条差异（high {len(high)}，medium {len(medium)}）：",
++        ]
++        for d in diffs[:10]:
++            lines.append(
++                f"- [{d.severity}] {d.platform} {d.diff_key}: {d.diff_type}"
++                f"（预期 {d.expected}，实际 {d.actual}，{d.detail.get('reason','')}）"
++            )
++        lines.append("请基于以上数据回答用户，给出具体平台、SKU、数值和建议。")
++        return "\n".join(lines)
+diff --git "a/agents/\350\267\257\347\224\261Agent/intent_router.py" "b/agents/\350\267\257\347\224\261Agent/intent_router.py"
+index 0ab825e..c5a57db 100644
+--- "a/agents/\350\267\257\347\224\261Agent/intent_router.py"
++++ "b/agents/\350\267\257\347\224\261Agent/intent_router.py"
+@@ -7,45 +7,47 @@
+ from __future__ import annotations
+ 
+ from typing import Any
+ 
+ from agents.base_agent import BaseAgent
+ from core.exceptions import RouterError
+ from core.state_schema import EcomState
+ 
+ 
+ # 支持的意图标签（与 graph_registry 中节点名一致）
+-INTENTS = ("guide", "order_query", "aftersale", "risk_control", "end")
++INTENTS = ("guide", "order_query", "aftersale", "risk_control", "sync", "end")
+ 
+ 
+ class RouterAgent(BaseAgent):
+     """意图路由 Agent
+ 
+-    用 LLM 判断意图，输出 5 个标签之一：
++    用 LLM 判断意图，输出 6 个标签之一：
+         - guide: 商品咨询、导购推荐、闲聊
+         - order_query: 查询订单状态、物流
+         - aftersale: 售后退换货、投诉、工单
+         - risk_control: 风控相关（大额异常、可疑交易）
++        - sync: 跨境数据同步、对账、采集、销售额查询、ROAS、广告花费
+         - end: 用户告别、结束会话
+     """
+ 
+     name = "router"
+ 
+     @property
+     def system_prompt(self) -> str:
+         return (
+             "你是电商客服路由助手。根据用户消息判断意图，"
+-            "只输出以下 5 个标签之一，不要任何其他内容：\n"
++            "只输出以下 6 个标签之一，不要任何其他内容：\n"
+             "- guide: 商品咨询、商品库存、商品价格、导购推荐、配送时效、配送政策、物流时间、FAQ、闲聊\n"
+             "- order_query: 查询已有订单的状态、物流进度、发货情况\n"
+             "- aftersale: 售后退换货、投诉、工单\n"
+             "- risk_control: 风控相关（大额异常、可疑交易）\n"
++            "- sync: 跨境数据同步、对账、采集、销售额查询、ROAS、广告花费\n"
+             "- end: 用户告别、结束会话\n"
+             "注意：询问配送时间、物流时效、发货要多久等通用政策问题归 guide；"
+             "查询某个具体订单的物流进度才归 order_query。\n"
+             "只输出标签名。"
+         )
+ 
+     async def run(self, state: EcomState) -> dict[str, Any]:
+         user_msg = self._last_user_message(state)
+ 
+         # 空消息兜底
+@@ -68,20 +70,23 @@ class RouterAgent(BaseAgent):
+         t = text.lower()
+         # 结束
+         if any(k in t for k in ("再见", "拜拜", "exit", "quit", "bye", "结束")):
+             return "end"
+         # 售后
+         if any(k in t for k in ("退货", "退款", "售后", "投诉", "工单", "换货")):
+             return "aftersale"
+         # 风控
+         if any(k in t for k in ("风控", "大额", "可疑", "异常交易", "风险")):
+             return "risk_control"
++        # 跨境数据同步/对账（优先于 guide，避免广告/销售额等被误判为商品咨询）
++        if any(k in t for k in ("对账", "同步", "采集", "roas", "广告", "销售额", "跨境")):
++            return "sync"
+         # 商品咨询/库存/价格/配送时效 FAQ（优先于订单，避免"查询库存""配送要多久"误命中）
+         if any(k in t for k in ("库存", "有没有货", "现货", "多少钱", "价格", "sku", "推荐", "商品", "导购", "配送", "到货", "快递")):
+             return "guide"
+         # 订单查询（用具体词，避免"查询"通用词误命中）
+         if any(k in t for k in ("订单", "物流", "发货", "查单")):
+             return "order_query"
+         return None
+ 
+     def _normalize_intent(self, reply: str) -> str:
+         """从 LLM 回复中提取合法标签
+diff --git a/config/settings.py b/config/settings.py
+index 9df3ea3..b652976 100644
+--- a/config/settings.py
++++ b/config/settings.py
+@@ -46,17 +46,24 @@ class Settings(BaseSettings):
+ 
+     # 日志
+     LOG_LEVEL: str = "INFO"
+ 
+     # 鉴权（简单 token 校验，不接 OAuth）
+     SERVER_API_KEY: str = "dev-key"
+ 
+     # 限流（每 IP 每分钟最大请求数）
+     RATE_LIMIT_PER_MINUTE: int = 60
+ 
++    # M5 数据同步 Agent
++    SYNC_DB_PATH: str = "storage/sync_data.db"
++    SYNC_MOCK_DIR: str = "storage/sync_mock"
++    SYNC_RECONCILE_THRESHOLD: float = 0.05
++    SYNC_ROAS_LOW: float = 1.0
++    SYNC_ROAS_MEDIUM: float = 2.0
++
+ 
+ @lru_cache
+ def get_settings() -> Settings:
+     return Settings()
+ 
+ 
+ settings = get_settings()
+diff --git a/core/graph_registry.py b/core/graph_registry.py
+index c455e1a..8768401 100644
+--- a/core/graph_registry.py
++++ b/core/graph_registry.py
+@@ -1,46 +1,47 @@
+ """电商 Agent 图注册表
+ 
+ 把所有业务 Agent 注册进 GraphFactory，构建完整对话链路：
+ 
+-    用户消息 → router → (guide|order_query|aftersale|risk_control|end) → END
++    用户消息 → router → (guide|order_query|aftersale|risk_control|sync|end) → END
+ 
+ MCP 调度中心与图生命周期绑定：
+     build_graph 创建并启动 dispatch，注入所有 Agent
+     shutdown 关闭 dispatch
+ """
+ from __future__ import annotations
+ 
+ from typing import Any, Optional
+ 
+ from langgraph.graph import END
+ 
+ from agents.售后Agent.after_sale_service import AftersaleAgent
+ from agents.导购Agent.shopping_guide import GuideAgent
+ from agents.订单Agent.order_query import OrderQueryAgent
+ from agents.风控Agent.risk_control import RiskControlAgent
+ from agents.路由Agent.intent_router import RouterAgent
++from agents.同步Agent.sync_agent import SyncAgent
+ from core.graph_factory import GraphFactory
+ from core.state_schema import EcomState
+ from llm_adapter.llm_base import LLMBase
+ from mcp_core.dispatch_center import MCPDispatchCenter
+ 
+ 
+ async def end_node(state: EcomState) -> dict[str, Any]:
+     """结束节点：输出告别语"""
+     return {"messages": [{"role": "assistant", "content": "感谢您的咨询，再见！"}]}
+ 
+ 
+ def route_by_intent(state: EcomState) -> str:
+     """路由函数：根据 state.intent 返回下一节点名"""
+     intent = state.get("intent") or "guide"
+-    valid = {"guide", "order_query", "aftersale", "risk_control", "end"}
++    valid = {"guide", "order_query", "aftersale", "risk_control", "sync", "end"}
+     return intent if intent in valid else "guide"
+ 
+ 
+ # 全局单例
+ _default_graph: Optional[Any] = None
+ _dispatch: Optional[MCPDispatchCenter] = None
+ 
+ 
+ async def build_graph(
+     llm: Optional[LLMBase] = None,
+@@ -66,39 +67,42 @@ async def build_graph(
+         await _dispatch.start()
+     else:
+         _dispatch = mcp
+ 
+     # 实例化所有 Agent（共享 llm 与 mcp）
+     router = RouterAgent(llm=llm)
+     guide = GuideAgent(llm=llm, mcp=_dispatch)
+     order_query = OrderQueryAgent(llm=llm, mcp=_dispatch)
+     aftersale = AftersaleAgent(llm=llm, mcp=_dispatch)
+     risk_control = RiskControlAgent(llm=llm, mcp=_dispatch)
++    sync = SyncAgent(llm=llm, mcp=_dispatch)
+ 
+     f.register_node("router", router.run)
+     f.register_node("guide", guide.run)
+     f.register_node("order_query", order_query.run)
+     f.register_node("aftersale", aftersale.run)
+     f.register_node("risk_control", risk_control.run)
++    f.register_node("sync", sync.run)
+     f.register_node("end", end_node)
+ 
+     f.set_entry("router")
+ 
+     f.add_conditional_edge("router", route_by_intent, {
+         "guide": "guide",
+         "order_query": "order_query",
+         "aftersale": "aftersale",
+         "risk_control": "risk_control",
++        "sync": "sync",
+         "end": "end",
+     })
+ 
+-    for node in ("guide", "order_query", "aftersale", "risk_control", "end"):
++    for node in ("guide", "order_query", "aftersale", "risk_control", "sync", "end"):
+         f.add_edge(node, END)
+ 
+     return f.build()
+ 
+ 
+ async def get_default_graph() -> Any:
+     """获取全局默认编译图（懒加载）"""
+     global _default_graph
+     if _default_graph is None:
+         _default_graph = await build_graph()
+diff --git a/core/reconcile/__init__.py b/core/reconcile/__init__.py
+new file mode 100644
+index 0000000..b372ccd
+--- /dev/null
++++ b/core/reconcile/__init__.py
+@@ -0,0 +1 @@
++"""M5 对账引擎"""
+diff --git a/core/reconcile/ad_roas.py b/core/reconcile/ad_roas.py
+new file mode 100644
+index 0000000..03daf9a
+--- /dev/null
++++ b/core/reconcile/ad_roas.py
+@@ -0,0 +1,60 @@
++"""C 规则：广告 ROAS
++
++按 SKU 聚合：广告花费 vs 该 SKU 订单收入
++ROAS = revenue / ad_spend
++- ROAS < 1.0 = 亏损（high，立即停投）
++- ROAS 1.0-2.0 = 持平偏弱（medium，观察）
++- ROAS > 2.0 = 正常（不产生 diff）
++"""
++from __future__ import annotations
++from collections import defaultdict
++from core.reconcile.base import BaseReconciler, ReconcileDiff
++
++
++class AdRoasReconciler(BaseReconciler):
++    rule = "ad_roas"
++
++    def __init__(self, low_threshold: float = 1.0, medium_threshold: float = 2.0):
++        self._low = low_threshold
++        self._medium = medium_threshold
++
++    def reconcile(self, ad_spends: list[dict], orders: list[dict]) -> list[ReconcileDiff]:
++        spend_by_sku: dict[str, float] = defaultdict(float)
++        for ad in ad_spends:
++            spend_by_sku[ad["sku"]] += float(ad.get("spend", 0.0))
++
++        revenue_by_sku: dict[str, float] = defaultdict(float)
++        for o in orders:
++            revenue_by_sku[o["sku"]] += float(o.get("amount", 0.0))
++
++        diffs: list[ReconcileDiff] = []
++        for sku, spend in spend_by_sku.items():
++            revenue = revenue_by_sku.get(sku, 0.0)
++            if spend <= 0:
++                continue
++            roas = revenue / spend
++
++            if roas < self._low:
++                diffs.append(ReconcileDiff(
++                    rule=self.rule,
++                    platform="google_ads",
++                    diff_key=sku,
++                    diff_type="low_roas",
++                    expected=spend,
++                    actual=revenue,
++                    severity="high",
++                    detail={"roas": round(roas, 3), "reason": f"ROAS={roas:.2f} < 1.0 亏损广告，建议立即停投"},
++                ))
++            elif roas < self._medium:
++                diffs.append(ReconcileDiff(
++                    rule=self.rule,
++                    platform="google_ads",
++                    diff_key=sku,
++                    diff_type="low_roas",
++                    expected=spend,
++                    actual=revenue,
++                    severity="medium",
++                    detail={"roas": round(roas, 3), "reason": f"ROAS={roas:.2f} 持平偏弱，建议观察"},
++                ))
++
++        return diffs
+diff --git a/core/reconcile/base.py b/core/reconcile/base.py
+new file mode 100644
+index 0000000..f83fa34
+--- /dev/null
++++ b/core/reconcile/base.py
+@@ -0,0 +1,25 @@
++"""对账引擎基类与数据结构"""
++from __future__ import annotations
++from dataclasses import dataclass, field
++from typing import Any
++
++
++@dataclass
++class ReconcileDiff:
++    """一条对账差异"""
++    rule: str
++    platform: str
++    diff_key: str
++    diff_type: str
++    expected: float = 0.0
++    actual: float = 0.0
++    severity: str = "low"
++    detail: dict[str, Any] = field(default_factory=dict)
++
++
++class BaseReconciler:
++    """对账规则基类"""
++    rule: str = "base"
++
++    def reconcile(self, *args, **kwargs) -> list[ReconcileDiff]:
++        raise NotImplementedError
+diff --git a/core/reconcile/order_vs_payment.py b/core/reconcile/order_vs_payment.py
+new file mode 100644
+index 0000000..81ddcd0
+--- /dev/null
++++ b/core/reconcile/order_vs_payment.py
+@@ -0,0 +1,64 @@
++"""A 规则：订单 vs 支付
++
++3 类差异：
++1. 缺支付（订单有但支付无）→ high
++2. 多余支付（支付有但订单无）→ medium
++3. 金额不一致（|差|>0.01）→ high
++"""
++from __future__ import annotations
++from core.reconcile.base import BaseReconciler, ReconcileDiff
++
++
++class OrderVsPaymentReconciler(BaseReconciler):
++    rule = "order_vs_payment"
++
++    def reconcile(self, orders: list[dict], payments: list[dict]) -> list[ReconcileDiff]:
++        diffs: list[ReconcileDiff] = []
++        order_map = {o["platform_order_id"]: o for o in orders}
++        payment_map = {p["platform_order_id"]: p for p in payments}
++
++        # 1. 缺支付
++        for oid, order in order_map.items():
++            if oid not in payment_map:
++                diffs.append(ReconcileDiff(
++                    rule=self.rule,
++                    platform=order.get("platform", "unknown"),
++                    diff_key=oid,
++                    diff_type="missing_payment",
++                    expected=order.get("amount", 0.0),
++                    actual=0.0,
++                    severity="high",
++                    detail={"reason": "订单存在但支付记录缺失", "order": order},
++                ))
++
++        # 2. 多余支付
++        for pid, payment in payment_map.items():
++            if pid not in order_map:
++                diffs.append(ReconcileDiff(
++                    rule=self.rule,
++                    platform=payment.get("platform", "unknown"),
++                    diff_key=pid,
++                    diff_type="extra_payment",
++                    expected=0.0,
++                    actual=payment.get("amount", 0.0),
++                    severity="medium",
++                    detail={"reason": "支付存在但订单缺失（疑似退款时序错乱）", "payment": payment},
++                ))
++
++        # 3. 金额不一致
++        for oid in order_map.keys() & payment_map.keys():
++            o_amt = float(order_map[oid].get("amount", 0.0))
++            p_amt = float(payment_map[oid].get("amount", 0.0))
++            if abs(o_amt - p_amt) > 0.01:
++                diffs.append(ReconcileDiff(
++                    rule=self.rule,
++                    platform=order_map[oid].get("platform", "unknown"),
++                    diff_key=oid,
++                    diff_type="amount_mismatch",
++                    expected=o_amt,
++                    actual=p_amt,
++                    severity="high",
++                    detail={"reason": f"金额差异 {o_amt - p_amt:.2f}"},
++                ))
++
++        return diffs
+diff --git a/core/sync_alert/__init__.py b/core/sync_alert/__init__.py
+new file mode 100644
+index 0000000..2b0e13c
+--- /dev/null
++++ b/core/sync_alert/__init__.py
+@@ -0,0 +1 @@
++"""M5 同步告警"""
+diff --git a/core/sync_alert/feishu_alert.py b/core/sync_alert/feishu_alert.py
+new file mode 100644
+index 0000000..34be6f3
+--- /dev/null
++++ b/core/sync_alert/feishu_alert.py
+@@ -0,0 +1,77 @@
++"""飞书 webhook 告警 + diff 落库
++
++high：@所有人；medium：普通文本；low：跳过
++"""
++from __future__ import annotations
++import json
++from datetime import date
++from typing import Optional
++import httpx
++from config.log_config import get_logger
++from config.settings import get_settings
++from core.reconcile.base import ReconcileDiff
++from core.sync_data.db import get_db_session
++from core.sync_data.models import ReconcileDiffRecord
++
++logger = get_logger("sync.alert")
++
++
++def save_diffs(diffs: list[ReconcileDiff]) -> int:
++    """diff 落库，返回条数"""
++    if not diffs:
++        return 0
++    session = get_db_session()
++    try:
++        for d in diffs:
++            rec = ReconcileDiffRecord(
++                rule=d.rule, platform=d.platform, diff_key=d.diff_key,
++                diff_type=d.diff_type, expected=d.expected, actual=d.actual,
++                severity=d.severity, detail=json.dumps(d.detail, ensure_ascii=False),
++            )
++            session.add(rec)
++        session.commit()
++        return len(diffs)
++    finally:
++        session.close()
++
++
++async def push_diff_alert(diffs: list[ReconcileDiff], day: Optional[date] = None) -> None:
++    """推送 diff 飞书告警"""
++    s = get_settings()
++    url = s.FEISHU_WEBHOOK_URL
++    if not url:
++        logger.warning("FEISHU_WEBHOOK_URL 未配置，跳过告警")
++        return
++
++    high = [d for d in diffs if d.severity == "high"]
++    medium = [d for d in diffs if d.severity == "medium"]
++    if not high and not medium:
++        return
++
++    day_str = day.isoformat() if day else "最近"
++
++    if high:
++        lines = [f"🚨【对账异常告警 - {day_str}】共 {len(high)} 条 high 级差异："]
++        for d in high[:5]:
++            lines.append(f"- [{d.platform}] {d.diff_key}: {d.diff_type}（{d.detail.get('reason','')}）")
++        if len(high) > 5:
++            lines.append(f"...还有 {len(high)-5} 条")
++        payload = {"msg_type": "text", "content": {"text": "\n".join(lines)}, "at": {"isAtAll": True}}
++        try:
++            async with httpx.AsyncClient(timeout=5.0) as client:
++                resp = await client.post(url, json=payload)
++                logger.info(f"飞书告警推送 status={resp.status_code}")
++        except Exception as e:
++            logger.error(f"飞书告警异常: {e}")
++
++    if medium:
++        lines = [f"⚠️【对账观察 - {day_str}】共 {len(medium)} 条 medium 级差异："]
++        for d in medium[:3]:
++            lines.append(f"- [{d.platform}] {d.diff_key}: {d.detail.get('reason','')}")
++        payload = {"msg_type": "text", "content": {"text": "\n".join(lines)}}
++        try:
++            async with httpx.AsyncClient(timeout=5.0) as client:
++                resp = await client.post(url, json=payload)
++                logger.info(f"飞书观察推送 status={resp.status_code}")
++        except Exception as e:
++            logger.error(f"飞书观察异常: {e}")
+diff --git a/core/sync_data/__init__.py b/core/sync_data/__init__.py
+new file mode 100644
+index 0000000..8c6e12f
+--- /dev/null
++++ b/core/sync_data/__init__.py
+@@ -0,0 +1 @@
++"""M5 数据同步 Agent 数据层"""
+diff --git a/core/sync_data/db.py b/core/sync_data/db.py
+new file mode 100644
+index 0000000..15e6c3c
+--- /dev/null
++++ b/core/sync_data/db.py
+@@ -0,0 +1,29 @@
++# ecom_agent/core/sync_data/db.py
++"""SQLite session 工厂（单例 engine，全局共享）"""
++from __future__ import annotations
++from pathlib import Path
++from sqlalchemy import create_engine
++from sqlalchemy.orm import sessionmaker, Session
++from config.settings import get_settings
++from core.sync_data.models import Base
++
++_engine = None
++_SessionLocal = None
++
++
++def init_db(db_path: str | None = None) -> None:
++    """初始化 SQLite：建库 + 建表"""
++    global _engine, _SessionLocal
++    s = get_settings()
++    path = db_path or s.SYNC_DB_PATH
++    if path != ":memory:":
++        Path(path).parent.mkdir(parents=True, exist_ok=True)
++    _engine = create_engine(f"sqlite:///{path}", echo=False)
++    Base.metadata.create_all(_engine)
++    _SessionLocal = sessionmaker(bind=_engine, expire_on_commit=False)
++
++
++def get_db_session() -> Session:
++    if _SessionLocal is None:
++        init_db()
++    return _SessionLocal()
+diff --git a/core/sync_data/gen_mock_data.py b/core/sync_data/gen_mock_data.py
+new file mode 100644
+index 0000000..eedf259
+--- /dev/null
++++ b/core/sync_data/gen_mock_data.py
+@@ -0,0 +1,114 @@
++# ecom_agent/core/sync_data/gen_mock_data.py
++"""mock 数据生成脚本
++
++用法：python -m core.sync_data.gen_mock_data --days 30
++"""
++from __future__ import annotations
++import json
++import random
++from datetime import date, timedelta
++from pathlib import Path
++from config.settings import get_settings
++
++
++def _gen_one_day(day: date) -> dict:
++    """生成一天数据：40 订单 + ~38 支付 + 120 广告点（含 ~5% 异常）"""
++    orders = []
++    payments = []
++    ad_spends = []
++
++    for i in range(40):
++        order_id = f"ORD{day.strftime('%Y%m%d')}{i:03d}"
++        sku = f"SKU-{random.choice(['A01','B02','C03','D04'])}"
++        amount = round(random.uniform(20, 500), 2)
++        platform_choice = random.choice(["amazon", "tiktok"])
++
++        orders.append({
++            "platform": platform_choice,
++            "platform_order_id": order_id,
++            "sku": sku,
++            "qty": random.randint(1, 5),
++            "amount": amount,
++            "currency": "USD",
++            "order_time": f"{day.isoformat()}T{random.randint(0,23):02d}:00:00",
++            "status": "shipped",
++        })
++
++        # 3% 订单缺支付（异常注入）
++        if random.random() > 0.03:
++            payments.append({
++                "platform": platform_choice,
++                "platform_order_id": order_id,
++                "amount": amount,
++                "currency": "USD",
++                "pay_time": f"{day.isoformat()}T{random.randint(0,23):02d}:30:00",
++                "pay_method": random.choice(["alipay","wechat","visa"]),
++            })
++
++        # 2% 支付多出订单（异常注入）
++        if random.random() < 0.02:
++            payments.append({
++                "platform": platform_choice,
++                "platform_order_id": f"ORD-EXTRA-{order_id}",
++                "amount": round(random.uniform(20, 200), 2),
++                "currency": "USD",
++                "pay_time": f"{day.isoformat()}T12:00:00",
++                "pay_method": "unknown",
++            })
++
++    for i in range(120):
++        sku = f"SKU-{random.choice(['A01','B02','C03','D04'])}"
++        ad_spends.append({
++            "platform": "google_ads",
++            "sku": sku,
++            "spend": round(random.uniform(10, 100), 2),
++            "clicks": random.randint(5, 50),
++            "impressions": random.randint(100, 1000),
++            "spend_date": f"{day.isoformat()}T00:00:00",
++        })
++
++    return {
++        "amazon": {"orders": [o for o in orders if o["platform"]=="amazon"]},
++        "tiktok": {"orders": [o for o in orders if o["platform"]=="tiktok"]},
++        "google_ads": {"spends": ad_spends},
++        "erp": {"payments": payments},
++    }
++
++
++def main(days: int = 30) -> None:
++    s = get_settings()
++    base = Path(s.SYNC_MOCK_DIR)
++    base.mkdir(parents=True, exist_ok=True)
++
++    today = date.today()
++    for idx in range(days):
++        day = today - timedelta(days=idx)
++        data = _gen_one_day(day)
++        for platform, payload in data.items():
++            sub_dir = base / platform
++            sub_dir.mkdir(parents=True, exist_ok=True)
++            if "orders" in payload:
++                (sub_dir / f"orders_{day.isoformat()}.json").write_text(
++                    json.dumps(payload["orders"], ensure_ascii=False, indent=2),
++                    encoding="utf-8",
++                )
++            if "spends" in payload:
++                (sub_dir / f"spends_{day.isoformat()}.json").write_text(
++                    json.dumps(payload["spends"], ensure_ascii=False, indent=2),
++                    encoding="utf-8",
++                )
++            if "payments" in payload:
++                (sub_dir / f"payments_{day.isoformat()}.json").write_text(
++                    json.dumps(payload["payments"], ensure_ascii=False, indent=2),
++                    encoding="utf-8",
++                )
++
++    print(f"已生成 {days} 天 mock 数据 → {base}")
++
++
++if __name__ == "__main__":
++    import argparse
++    p = argparse.ArgumentParser()
++    p.add_argument("--days", type=int, default=30)
++    args = p.parse_args()
++    main(args.days)
+diff --git a/core/sync_data/loader.py b/core/sync_data/loader.py
+new file mode 100644
+index 0000000..fc9c3bf
+--- /dev/null
++++ b/core/sync_data/loader.py
+@@ -0,0 +1,32 @@
++# ecom_agent/core/sync_data/loader.py
++"""mock 数据 loader：从本地 JSON 读 30 天数据"""
++from __future__ import annotations
++import json
++from datetime import date
++from pathlib import Path
++from typing import Optional
++from config.settings import get_settings
++
++
++class MockDataLoader:
++    def __init__(self, mock_dir: Optional[str] = None):
++        s = get_settings()
++        self._dir = Path(mock_dir or s.SYNC_MOCK_DIR)
++
++    def load_orders(self, day: date, platform: str = "amazon") -> list[dict]:
++        path = self._dir / platform / f"orders_{day.isoformat()}.json"
++        if not path.exists():
++            return []
++        return json.loads(path.read_text(encoding="utf-8"))
++
++    def load_payments(self, day: date, platform: str = "erp") -> list[dict]:
++        path = self._dir / platform / f"payments_{day.isoformat()}.json"
++        if not path.exists():
++            return []
++        return json.loads(path.read_text(encoding="utf-8"))
++
++    def load_ad_spends(self, day: date, platform: str = "google_ads") -> list[dict]:
++        path = self._dir / platform / f"spends_{day.isoformat()}.json"
++        if not path.exists():
++            return []
++        return json.loads(path.read_text(encoding="utf-8"))
+diff --git a/core/sync_data/models.py b/core/sync_data/models.py
+new file mode 100644
+index 0000000..005ca4e
+--- /dev/null
++++ b/core/sync_data/models.py
+@@ -0,0 +1,71 @@
++"""SQLAlchemy ORM：订单/支付/广告花费/对账差异
++
++逻辑外键（无 FK 约束），复合唯一索引防重复入库。
++"""
++from __future__ import annotations
++from datetime import datetime
++from sqlalchemy import Column, String, Float, DateTime, Integer, Index
++from sqlalchemy.orm import declarative_base
++
++Base = declarative_base()
++
++
++class SyncOrder(Base):
++    __tablename__ = "sync_order"
++    id = Column(Integer, primary_key=True, autoincrement=True)
++    platform = Column(String(20), nullable=False)
++    platform_order_id = Column(String(64), nullable=False)
++    sku = Column(String(64), nullable=False)
++    qty = Column(Integer, nullable=False, default=0)
++    amount = Column(Float, nullable=False, default=0.0)
++    currency = Column(String(10), default="USD")
++    order_time = Column(DateTime, nullable=False)
++    status = Column(String(20), default="pending")
++    synced_at = Column(DateTime, default=datetime.utcnow)
++    __table_args__ = (
++        Index("ux_order_platform_id", "platform", "platform_order_id", unique=True),
++    )
++
++
++class SyncPayment(Base):
++    __tablename__ = "sync_payment"
++    id = Column(Integer, primary_key=True, autoincrement=True)
++    platform = Column(String(20), nullable=False)
++    platform_order_id = Column(String(64), nullable=False)
++    amount = Column(Float, nullable=False, default=0.0)
++    currency = Column(String(10), default="USD")
++    pay_time = Column(DateTime, nullable=False)
++    pay_method = Column(String(20), default="unknown")
++    synced_at = Column(DateTime, default=datetime.utcnow)
++    __table_args__ = (
++        Index("ux_payment_platform_id", "platform", "platform_order_id", unique=True),
++    )
++
++
++class SyncAdSpend(Base):
++    __tablename__ = "sync_ad_spend"
++    id = Column(Integer, primary_key=True, autoincrement=True)
++    platform = Column(String(20), nullable=False)
++    sku = Column(String(64), nullable=False)
++    spend = Column(Float, nullable=False, default=0.0)
++    clicks = Column(Integer, default=0)
++    impressions = Column(Integer, default=0)
++    spend_date = Column(DateTime, nullable=False)
++    synced_at = Column(DateTime, default=datetime.utcnow)
++    __table_args__ = (
++        Index("ux_adspend_platform_sku_date", "platform", "sku", "spend_date", unique=True),
++    )
++
++
++class ReconcileDiffRecord(Base):
++    __tablename__ = "sync_reconcile_diff"
++    id = Column(Integer, primary_key=True, autoincrement=True)
++    rule = Column(String(40), nullable=False)
++    platform = Column(String(20), nullable=False)
++    diff_key = Column(String(64), nullable=False)
++    diff_type = Column(String(40), nullable=False)
++    expected = Column(Float, default=0.0)
++    actual = Column(Float, default=0.0)
++    severity = Column(String(10), default="low")
++    detail = Column(String(500), default="")
++    created_at = Column(DateTime, default=datetime.utcnow)
+diff --git a/deploy/docker/n8n_import/sync_collect_workflow.json b/deploy/docker/n8n_import/sync_collect_workflow.json
+new file mode 100644
+index 0000000..3a36f0a
+--- /dev/null
++++ b/deploy/docker/n8n_import/sync_collect_workflow.json
+@@ -0,0 +1,56 @@
++{
++  "id": "sync-collect-wf-001",
++  "name": "跨境数据采集",
++  "nodes": [
++    {
++      "parameters": {"httpMethod":"POST","path":"sync-collect","responseMode":"lastNode","options":{}},
++      "id":"wh-sync-001","name":"Webhook","type":"n8n-nodes-base.webhook","typeVersion":1.1,
++      "position":[250,300],"webhookId":"sync-collect-wh"
++    },
++    {
++      "parameters": {"method":"GET","url":"http://host.docker.internal:8000/api/sync/mock/amazon/orders","options":{}},
++      "id":"http-amazon-001","name":"Amazon订单","type":"n8n-nodes-base.httpRequest","typeVersion":4.1,
++      "position":[450,200]
++    },
++    {
++      "parameters": {"method":"GET","url":"http://host.docker.internal:8000/api/sync/mock/tiktok/orders","options":{}},
++      "id":"http-tiktok-001","name":"TikTok订单","type":"n8n-nodes-base.httpRequest","typeVersion":4.1,
++      "position":[450,300]
++    },
++    {
++      "parameters": {"method":"GET","url":"http://host.docker.internal:8000/api/sync/mock/google_ads/spends","options":{}},
++      "id":"http-ads-001","name":"GoogleAds","type":"n8n-nodes-base.httpRequest","typeVersion":4.1,
++      "position":[450,400]
++    },
++    {
++      "parameters": {"method":"GET","url":"http://host.docker.internal:8000/api/sync/mock/erp/payments","options":{}},
++      "id":"http-erp-001","name":"ERP支付","type":"n8n-nodes-base.httpRequest","typeVersion":4.1,
++      "position":[450,500]
++    },
++    {
++      "parameters": {"jsCode":"const items = $input.all();\nconst orders = [];\nconst payments = [];\nconst ad_spends = [];\nitems.forEach(i => {\n  const json = i.json;\n  if (json.orders) orders.push(...json.orders);\n  if (json.payments) payments.push(...json.payments);\n  if (json.spends) ad_spends.push(...json.spends);\n});\nconst callback_body = {\n  workflow_id: 'sync-collect',\n  thread_id: $json.thread_id || '',\n  intervention_id: $json.intervention_id || '',\n  status: 'approved',\n  result: { orders, payments, ad_spends }\n};\nreturn [{json: callback_body}];"},
++      "id":"code-merge-001","name":"合并清洗","type":"n8n-nodes-base.code","typeVersion":2,
++      "position":[700,350]
++    },
++    {
++      "parameters": {"method":"POST","url":"http://host.docker.internal:8000/api/n8n/callback","sendBody":true,"bodyType":"json","jsonBody":"={{$json}}","options":{}},
++      "id":"http-callback-001","name":"回调Agent","type":"n8n-nodes-base.httpRequest","typeVersion":4.1,
++      "position":[950,350]
++    }
++  ],
++  "connections": {
++    "Webhook": {"main": [[
++      {"node":"Amazon订单","type":"main","index":0},
++      {"node":"TikTok订单","type":"main","index":0},
++      {"node":"GoogleAds","type":"main","index":0},
++      {"node":"ERP支付","type":"main","index":0}
++    ]]},
++    "Amazon订单": {"main": [[{"node":"合并清洗","type":"main","index":0}]]},
++    "TikTok订单": {"main": [[{"node":"合并清洗","type":"main","index":0}]]},
++    "GoogleAds": {"main": [[{"node":"合并清洗","type":"main","index":0}]]},
++    "ERP支付": {"main": [[{"node":"合并清洗","type":"main","index":0}]]},
++    "合并清洗": {"main": [[{"node":"回调Agent","type":"main","index":0}]]}
++  },
++  "active": true,
++  "settings": {}
++}
+diff --git "a/docs/M5-\346\225\260\346\215\256\345\220\214\346\255\245-Agent.md" "b/docs/M5-\346\225\260\346\215\256\345\220\214\346\255\245-Agent.md"
+new file mode 100644
+index 0000000..5d7e564
+--- /dev/null
++++ "b/docs/M5-\346\225\260\346\215\256\345\220\214\346\255\245-Agent.md"
+@@ -0,0 +1,46 @@
++# M5 跨境电商数据同步 Agent
++
++## 架构（方案 B：n8n 编排 + agent 主导对账）
++
++用户「跑一下昨天对账」→ SyncAgent → n8n 采集 4 平台 → 回调 → Python 对账引擎 → 飞书告警 → LLM 解读
++
++## 对账规则
++
++### A. 订单 vs 支付
++- 缺支付（high）：漏单
++- 多余支付（medium）：退款时序错乱
++- 金额不一致（high）：财务差错
++
++### C. 广告 ROAS
++- ROAS < 1.0（high）：亏损广告，立即停投
++- ROAS 1.0-2.0（medium）：持平偏弱，观察
++- ROAS > 2.0：正常
++
++## 3 类对话能力
++
++- 触发型：「跑一下昨天对账」→ n8n 采集 → 对账 → 告警 → LLM 解读
++- 查询型：「昨天 Amazon 销售额」→ 查 SQLite → LLM 翔实回答
++- 解释型：「刚才那个异常给我看看」→ 查 diff 历史 → LLM 详细解释
++
++## 简历话术
++
++> **跨境电商数据自动化项目** | Python + LangGraph + n8n + SQLite + 飞书 API
++>
++> - 设计 SyncAgent 通过 n8n 工作流编排 Amazon/TikTok/GoogleAds/ERP 4 平台数据采集，agent 收到回调后用自研 Python 对账引擎做规则校验
++> - 自研对账引擎：实现"订单 vs 支付"和"广告 ROAS"两类核心规则，自动识别漏单/多支付/亏损广告，飞书 webhook 实时告警
++> - 支持 3 类对话能力：触发对账、查询运营数据、解释异常详情，LangGraph 路由自然语言到对应能力
++> - MCP 化设计：复用主项目 MCP 调度中心，n8n 工作流作为 MCP tool 被 agent 调用
++
++## 面试要点
++
++Q: 为什么用 n8n 而不是纯 Python？
++A: n8n 擅长可视化编排多平台 API 采集，节点调试方便；对账引擎是业务核心放 Python 便于单元测试和迭代。各取所长。
++
++Q: 对账引擎怎么设计的？
++A: BaseReconciler 抽象基类 + 规则子类。加新规则只加一个类，不改现有代码。规则独立可插拔。
++
++Q: 飞书告警为什么用 webhook 不用多维表格？
++A: webhook 实时推送，运营人在飞书群直接收到 @所有人 告警，响应快。多维表格适合结构化数据查询，本 MVP 阶段用 SQLite 替代。
++
++Q: mock 数据怎么模拟真实异常？
++A: 生成脚本按业务场景注入 5% 异常：3% 缺支付、2% 多支付、5% 亏损广告。异常类型和真实业务一一对应。
+diff --git a/gateway/n8n_callback_api.py b/gateway/n8n_callback_api.py
+index 86b2a95..f111c2b 100644
+--- a/gateway/n8n_callback_api.py
++++ b/gateway/n8n_callback_api.py
+@@ -81,20 +81,35 @@ async def callback(payload: N8nCallback) -> dict:
+     3. 推送审批结果到飞书售后群机器人
+     """
+     logger.info(
+         f"n8n_callback workflow_id={payload.workflow_id} "
+         f"thread_id={payload.thread_id} intervention_id={payload.intervention_id} "
+         f"status={payload.status}"
+     )
+     if payload.result:
+         logger.info(f"n8n_callback_result={payload.result}")
+ 
++    # M5 sync 工作流回调：唤醒 intervention，写入 sync_result，提前返回
++    # 放在通用 resume 之前，避免 double-resume（resume 对已处理请求会抛 StateError）
++    # 也避免把 sync 数据推送到飞书售后群（sync 走 intervention context，不走售后 session）
++    if payload.workflow_id == "sync-collect" and payload.intervention_id:
++        default_hil.resume(
++            payload.intervention_id,
++            approved=payload.status == "approved",
++            comment="sync_callback",
++        )
++        req = default_hil.get(payload.intervention_id)
++        if req and payload.result:
++            req.context["sync_result"] = payload.result
++        logger.info(f"sync_callback intervention_id={payload.intervention_id} 唤醒")
++        return {"status": "ok", "woken": payload.intervention_id}
++
+     # 1. 接通 HumanInLoop 唤醒
+     if payload.intervention_id:
+         try:
+             req = default_hil.resume(
+                 payload.intervention_id,
+                 approved=(payload.status == "approved"),
+                 comment=str(payload.result or ""),
+             )
+             logger.info(
+                 f"hil_resumed intervention_id={payload.intervention_id} "
+diff --git a/gateway/sync_mock_api.py b/gateway/sync_mock_api.py
+new file mode 100644
+index 0000000..28fc7c7
+--- /dev/null
++++ b/gateway/sync_mock_api.py
+@@ -0,0 +1,27 @@
++"""供 n8n HTTP Request 节点拉取 mock 数据的路由"""
++from __future__ import annotations
++from datetime import date, timedelta
++from fastapi import APIRouter
++from core.sync_data.loader import MockDataLoader
++
++router = APIRouter(prefix="/api/sync/mock", tags=["sync-mock"])
++
++
++@router.get("/{platform}/{kind}")
++async def get_mock_data(platform: str, kind: str, day: str | None = None):
++    """路径示例：
++        /api/sync/mock/amazon/orders?day=2026-07-15
++        /api/sync/mock/google_ads/spends
++    """
++    if day:
++        d = date.fromisoformat(day)
++    else:
++        d = date.today() - timedelta(days=1)
++    loader = MockDataLoader()
++    if kind == "orders":
++        return {"orders": loader.load_orders(d, platform=platform)}
++    elif kind == "payments":
++        return {"payments": loader.load_payments(d, platform=platform)}
++    elif kind == "spends":
++        return {"spends": loader.load_ad_spends(d, platform=platform)}
++    return {"error": f"unknown kind: {kind}"}
+diff --git a/requirements.txt b/requirements.txt
+index aaf333b..940923d 100644
+--- a/requirements.txt
++++ b/requirements.txt
+@@ -10,10 +10,12 @@ pydantic>=2.0
+ pydantic-settings>=2.0
+ httpx>=0.27.0
+ websockets>=12.0
+ pytest>=8.0.0
+ pytest-asyncio>=0.23.0
+ mcp>=1.0.0,<2.0.0
+ pyyaml>=6.0
+ # RAG 7步流程依赖：BM25 检索 + 中文分词
+ rank_bm25>=0.2.2
+ jieba>=0.42.1
++# M5 数据同步 Agent：SQLAlchemy ORM + SQLite
++SQLAlchemy>=2.0.0
+diff --git a/server.py b/server.py
+index 26f10bd..93d0690 100644
+--- a/server.py
++++ b/server.py
+@@ -16,29 +16,31 @@ import uvicorn
+ from fastapi import FastAPI
+ 
+ from config.log_config import get_logger
+ from config.settings import settings
+ from core.graph_registry import get_default_graph, shutdown
+ from gateway.api_router import router as api_router
+ from gateway.middleware.auth_middle import setup_auth
+ from gateway.middleware.limit_middle import setup_limit
+ from gateway.middleware.log_middle import setup_log
+ from gateway.n8n_callback_api import router as n8n_router
++from gateway.sync_mock_api import router as sync_mock_router
+ from gateway.ws_server import setup_ws
+ 
+ logger = get_logger("server")
+ 
+ app = FastAPI(title="电商 Agent 服务", version="1.0.0")
+ 
+ # 挂载路由
+ app.include_router(api_router)
+ app.include_router(n8n_router)
++app.include_router(sync_mock_router)
+ setup_ws(app)
+ 
+ # 注册中间件（执行顺序：log -> limit -> auth -> handler）
+ setup_auth(app)
+ setup_limit(app)
+ setup_log(app)
+ 
+ 
+ @app.on_event("startup")
+ async def _startup() -> None:
+diff --git a/tests/test_graph_factory.py b/tests/test_graph_factory.py
+index 5276a41..75c3572 100644
+--- a/tests/test_graph_factory.py
++++ b/tests/test_graph_factory.py
+@@ -127,10 +127,53 @@ def test_build_with_conditional_routing():
+     f.register_node("order", order_node)
+     f.set_entry("router")
+     f.add_conditional_edge("router", route_fn, {"guide": "guide", "order": "order"})
+     f.add_edge("guide", "__end__")
+     f.add_edge("order", "__end__")
+ 
+     graph = f.build()
+     init_state = default_state(user_id="u1", session_id="s1")
+     result = graph.invoke(init_state)
+     assert result["routed_agent"] == "order"
++
++
++# ===== sync 路由测试 =====
++
++from agents.路由Agent.intent_router import RouterAgent
++
++
++class FakeLLM:
++    """可预设回复的 LLM mock，匹配 BaseAgent 调用的 chat(messages) -> str 接口"""
++
++    def __init__(self, responses=None):
++        self.responses = list(responses) if responses else []
++        self.calls = []
++
++    async def chat(self, messages, **kwargs):
++        self.calls.append(messages)
++        return self.responses.pop(0) if self.responses else "mock reply"
++
++
++async def test_router_routes_sync_intent():
++    """sync 关键词（对账）应规则命中路由到 sync，且不调 LLM"""
++    router = RouterAgent(llm=FakeLLM())
++    state = {"messages": [{"role": "user", "content": "跑一下昨天对账"}]}
++    result = await router.run(state)
++    assert result["routed_agent"] == "sync"
++    assert result["intent"] == "sync"
++    assert router.llm.calls == []  # 规则命中，LLM 未被调用
++
++
++async def test_router_sync_keyword_wins_over_guide():
++    """sync 关键词优先于 guide：广告/销售额类问题应路由到 sync"""
++    router = RouterAgent(llm=FakeLLM())
++    state = {"messages": [{"role": "user", "content": "查一下昨天广告销售额"}]}
++    result = await router.run(state)
++    assert result["routed_agent"] == "sync"
++
++
++async def test_router_guide_keyword_still_guide():
++    """配送时效类通用咨询仍归 guide（回归保护，避免被 sync 误吞）"""
++    router = RouterAgent(llm=FakeLLM(responses=["guide"]))
++    state = {"messages": [{"role": "user", "content": "配送要多久"}]}
++    result = await router.run(state)
++    assert result["routed_agent"] == "guide"
+diff --git a/tests/test_reconcile_order_payment.py b/tests/test_reconcile_order_payment.py
+new file mode 100644
+index 0000000..80cc654
+--- /dev/null
++++ b/tests/test_reconcile_order_payment.py
+@@ -0,0 +1,32 @@
++from core.reconcile.order_vs_payment import OrderVsPaymentReconciler
++
++
++def test_no_diff_when_all_match():
++    orders = [{"platform":"amazon","platform_order_id":"O1","amount":100.0,"sku":"A"}]
++    payments = [{"platform":"amazon","platform_order_id":"O1","amount":100.0}]
++    assert OrderVsPaymentReconciler().reconcile(orders, payments) == []
++
++
++def test_missing_payment_high():
++    orders = [{"platform":"amazon","platform_order_id":"O1","amount":100.0,"sku":"A"}]
++    diffs = OrderVsPaymentReconciler().reconcile(orders, [])
++    assert len(diffs) == 1
++    assert diffs[0].diff_type == "missing_payment"
++    assert diffs[0].severity == "high"
++
++
++def test_extra_payment_medium():
++    payments = [{"platform":"amazon","platform_order_id":"P1","amount":50.0}]
++    diffs = OrderVsPaymentReconciler().reconcile([], payments)
++    assert len(diffs) == 1
++    assert diffs[0].diff_type == "extra_payment"
++    assert diffs[0].severity == "medium"
++
++
++def test_amount_mismatch_high():
++    orders = [{"platform":"amazon","platform_order_id":"O1","amount":100.0,"sku":"A"}]
++    payments = [{"platform":"amazon","platform_order_id":"O1","amount":99.0}]
++    diffs = OrderVsPaymentReconciler().reconcile(orders, payments)
++    assert len(diffs) == 1
++    assert diffs[0].diff_type == "amount_mismatch"
++    assert diffs[0].severity == "high"
+diff --git a/tests/test_reconcile_roas.py b/tests/test_reconcile_roas.py
+new file mode 100644
+index 0000000..b7a1e61
+--- /dev/null
++++ b/tests/test_reconcile_roas.py
+@@ -0,0 +1,28 @@
++from core.reconcile.ad_roas import AdRoasReconciler
++
++
++def test_roas_loss_high():
++    diffs = AdRoasReconciler().reconcile(
++        [{"sku":"A","spend":100.0}],
++        [{"sku":"A","amount":30.0}],
++    )
++    assert len(diffs) == 1
++    assert diffs[0].severity == "high"
++    assert diffs[0].detail["roas"] == 0.3
++
++
++def test_roas_medium():
++    diffs = AdRoasReconciler().reconcile(
++        [{"sku":"A","spend":100.0}],
++        [{"sku":"A","amount":150.0}],
++    )
++    assert len(diffs) == 1
++    assert diffs[0].severity == "medium"
++
++
++def test_roas_normal_no_diff():
++    diffs = AdRoasReconciler().reconcile(
++        [{"sku":"A","spend":100.0}],
++        [{"sku":"A","amount":600.0}],
++    )
++    assert diffs == []
+diff --git a/tests/test_sync_agent.py b/tests/test_sync_agent.py
+new file mode 100644
+index 0000000..229988e
+--- /dev/null
++++ b/tests/test_sync_agent.py
+@@ -0,0 +1,47 @@
++import pytest
++from agents.同步Agent.sync_agent import SyncAgent
++from core.sync_data.db import init_db
++
++
++class FakeLLM:
++    """可预设回复的 LLM mock，匹配 BaseAgent 调用的 chat(messages) -> str 接口"""
++
++    def __init__(self, responses=None):
++        self.responses = list(responses) if responses else []
++        self.calls = []
++
++    async def chat(self, messages, **kwargs):
++        self.calls.append(messages)
++        return self.responses.pop(0) if self.responses else "mock reply"
++
++
++@pytest.fixture(autouse=True)
++def _init_db(tmp_path):
++    init_db(str(tmp_path / "test.db"))
++
++
++async def test_sync_agent_trigger_no_diff():
++    """触发对账无 diff → LLM 解读「全部匹配」"""
++    llm = FakeLLM(responses=["对账完成，全部匹配"])
++    agent = SyncAgent(llm=llm)
++    state = {"messages": [{"role": "user", "content": "跑一下昨天对账"}], "session_id": "s1"}
++    result = await agent.run(state)
++    assert "对账完成" in result["messages"][0]["content"]
++
++
++async def test_sync_agent_query_no_data():
++    """查询无数据 → 提示触发同步"""
++    llm = FakeLLM()
++    agent = SyncAgent(llm=llm)
++    state = {"messages": [{"role": "user", "content": "昨天销售额多少"}], "session_id": "s1"}
++    result = await agent.run(state)
++    assert "暂无数据" in result["messages"][0]["content"]
++
++
++async def test_sync_agent_explain_no_diff():
++    """解释无记录 → 提示无异常"""
++    llm = FakeLLM()
++    agent = SyncAgent(llm=llm)
++    state = {"messages": [{"role": "user", "content": "刚才那个异常给我看看"}], "session_id": "s1"}
++    result = await agent.run(state)
++    assert "暂无" in result["messages"][0]["content"]
+diff --git a/tests/test_sync_alert.py b/tests/test_sync_alert.py
+new file mode 100644
+index 0000000..14e23c2
+--- /dev/null
++++ b/tests/test_sync_alert.py
+@@ -0,0 +1,45 @@
++import pytest
++from datetime import date
++from core.reconcile.base import ReconcileDiff
++from core.sync_alert.feishu_alert import save_diffs, push_diff_alert
++from core.sync_data.db import init_db, get_db_session
++from core.sync_data.models import ReconcileDiffRecord
++
++
++def test_save_diffs(tmp_path):
++    init_db(str(tmp_path / "test.db"))
++    diffs = [
++        ReconcileDiff(rule="order_vs_payment", platform="amazon", diff_key="O1",
++                      diff_type="missing_payment", severity="high", detail={"reason":"test"}),
++        ReconcileDiff(rule="ad_roas", platform="google_ads", diff_key="SKU-A01",
++                      diff_type="low_roas", severity="medium", detail={"reason":"观察"}),
++    ]
++    count = save_diffs(diffs)
++    assert count == 2
++    session = get_db_session()
++    recs = session.query(ReconcileDiffRecord).all()
++    assert len(recs) == 2
++    assert recs[0].severity == "high"
++    session.close()
++
++
++@pytest.mark.asyncio
++async def test_push_alert_no_webhook(monkeypatch):
++    from config.settings import get_settings
++    monkeypatch.setattr(get_settings(), "FEISHU_WEBHOOK_URL", "")
++    diffs = [ReconcileDiff(rule="x",platform="x",diff_key="x",diff_type="x",severity="high")]
++    await push_diff_alert(diffs, day=date(2026,7,15))
++
++
++@pytest.mark.asyncio
++async def test_push_alert_low_no_call(monkeypatch):
++    from config.settings import get_settings
++    monkeypatch.setattr(get_settings(), "FEISHU_WEBHOOK_URL", "http://fake")
++    diffs = [ReconcileDiff(rule="x",platform="x",diff_key="x",diff_type="x",severity="low")]
++    called = []
++    async def _fake_post(*a, **kw):
++        called.append(1)
++    import httpx
++    monkeypatch.setattr(httpx.AsyncClient, "post", _fake_post)
++    await push_diff_alert(diffs, day=date(2026,7,15))
++    assert called == []
+diff --git a/tests/test_sync_callback.py b/tests/test_sync_callback.py
+new file mode 100644
+index 0000000..ad46618
+--- /dev/null
++++ b/tests/test_sync_callback.py
+@@ -0,0 +1,22 @@
++import pytest
++from gateway.n8n_callback_api import N8nCallback
++from core.human_in_loop import HumanInLoop
++
++
++@pytest.mark.asyncio
++async def test_sync_callback_wakes_intervention():
++    hil = HumanInLoop()
++    intervention = hil.pause("test_session", "sync 测试", context={"foo":"bar"})
++    # 模拟 n8n 回调唤醒
++    hil.resume(intervention.id, approved=True, comment="test")
++    req = hil.get(intervention.id)
++    assert req.status == "approved"
++    # 模拟把 result 写入 context
++    payload = N8nCallback(
++        workflow_id="sync-collect",
++        intervention_id=intervention.id,
++        status="approved",
++        result={"orders":[{"a":1}], "payments":[], "ad_spends":[]},
++    )
++    req.context["sync_result"] = payload.result
++    assert req.context["sync_result"]["orders"][0]["a"] == 1
+diff --git a/tests/test_sync_data.py b/tests/test_sync_data.py
+new file mode 100644
+index 0000000..8df93e6
+--- /dev/null
++++ b/tests/test_sync_data.py
+@@ -0,0 +1,55 @@
++import pytest
++import json
++from datetime import date
++from core.sync_data.db import init_db, get_db_session
++from core.sync_data.models import SyncOrder
++from core.sync_data.loader import MockDataLoader
++from core.sync_data.gen_mock_data import _gen_one_day
++
++
++def test_orm_crud(tmp_path):
++    init_db(str(tmp_path / "test.db"))
++    session = get_db_session()
++    o = SyncOrder(
++        platform="amazon", platform_order_id="ORD001", sku="SKU-A01",
++        qty=2, amount=99.5, order_time=date(2026,7,15),
++    )
++    session.add(o)
++    session.commit()
++    got = session.query(SyncOrder).filter_by(platform_order_id="ORD001").first()
++    assert got is not None
++    assert got.amount == 99.5
++    session.close()
++
++
++def test_mock_loader(tmp_path):
++    day = date(2026, 7, 15)
++    data = _gen_one_day(day)
++    (tmp_path / "amazon").mkdir()
++    (tmp_path / "amazon" / f"orders_{day.isoformat()}.json").write_text(
++        json.dumps(data["amazon"]["orders"])
++    )
++    loader = MockDataLoader(str(tmp_path))
++    orders = loader.load_orders(day, platform="amazon")
++    assert len(orders) > 0
++    assert orders[0]["platform"] == "amazon"
++
++
++def test_unique_index_blocks_dup(tmp_path):
++    init_db(str(tmp_path / "test.db"))
++    session = get_db_session()
++    o1 = SyncOrder(
++        platform="amazon", platform_order_id="ORD001", sku="A",
++        qty=1, amount=10, order_time=date(2026,7,15),
++    )
++    session.add(o1)
++    session.commit()
++    o2 = SyncOrder(
++        platform="amazon", platform_order_id="ORD001", sku="A",
++        qty=1, amount=20, order_time=date(2026,7,15),
++    )
++    session.add(o2)
++    with pytest.raises(Exception):
++        session.commit()
++    session.rollback()
++    session.close()

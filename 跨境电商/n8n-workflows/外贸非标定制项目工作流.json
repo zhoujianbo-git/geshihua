@@ -1,0 +1,215 @@
+{
+  "name": "美妆OEM ODM非标定制项目工作流",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "custom-trade/inquiry",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "custom-trade-inquiry-webhook",
+      "name": "海外询盘接入 Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 260],
+      "webhookId": "custom-trade-inquiry"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8002/api/v1/custom-trade/webhook/parse-inquiry",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "custom-trade-ai-parse",
+      "name": "AI翻译与需求提取",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [520, 260]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8002/api/v1/custom-trade/webhook/create-project",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.data || $json) }}",
+        "options": {}
+      },
+      "id": "custom-trade-create-project",
+      "name": "写入项目台账",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [800, 260]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8002/api/v1/custom-trade/webhook/assign-sales",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.data || $json) }}",
+        "options": {}
+      },
+      "id": "custom-trade-assign-sales",
+      "name": "自动分配销售",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1080, 260]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8002/api/v1/custom-trade/webhook/notify",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.data || $json) }}",
+        "options": {}
+      },
+      "id": "custom-trade-notify-sales",
+      "name": "飞书通知销售跟进",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1360, 260]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8002/api/v1/custom-trade/webhook/generate-bom",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ project_id: ($json.data || $json).project_id, operator: 'AI Agent' }) }}",
+        "options": {}
+      },
+      "id": "custom-trade-generate-bom",
+      "name": "AI生成BOM草案",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1640, 260]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8002/api/v1/custom-trade/webhook/notify-process-review",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.data || $json) }}",
+        "options": {}
+      },
+      "id": "custom-trade-notify-process-review",
+      "name": "飞书推送研发工艺审核",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1920, 260]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "custom-trade/bom-approval",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "custom-trade-bom-approval-webhook",
+      "name": "BOM审核结果 Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 560],
+      "webhookId": "custom-trade-bom-approval"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8002/api/v1/custom-trade/webhook/approve-bom",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "custom-trade-approve-bom",
+      "name": "保存BOM审核结果",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [520, 560]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8002/api/v1/custom-trade/webhook/generate-purchase-plan",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ project_id: ($json.data || $json).project_id, operator: 'procurement' }) }}",
+        "options": {}
+      },
+      "id": "custom-trade-generate-purchase-plan",
+      "name": "BOM通过后生成采购计划",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [800, 560]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "custom-trade/status-change",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "custom-trade-status-webhook",
+      "name": "项目状态变更 Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 860],
+      "webhookId": "custom-trade-status-change"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8002/api/v1/custom-trade/webhook/status-change",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "custom-trade-update-status",
+      "name": "更新项目状态与变更记录",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [520, 860]
+    }
+  ],
+  "connections": {
+    "海外询盘接入 Webhook": {
+      "main": [[{"node": "AI翻译与需求提取", "type": "main", "index": 0}]]
+    },
+    "AI翻译与需求提取": {
+      "main": [[{"node": "写入项目台账", "type": "main", "index": 0}]]
+    },
+    "写入项目台账": {
+      "main": [[{"node": "自动分配销售", "type": "main", "index": 0}]]
+    },
+    "自动分配销售": {
+      "main": [[{"node": "飞书通知销售跟进", "type": "main", "index": 0}]]
+    },
+    "飞书通知销售跟进": {
+      "main": [[{"node": "AI生成BOM草案", "type": "main", "index": 0}]]
+    },
+    "AI生成BOM草案": {
+      "main": [[{"node": "飞书推送研发工艺审核", "type": "main", "index": 0}]]
+    },
+    "BOM审核结果 Webhook": {
+      "main": [[{"node": "保存BOM审核结果", "type": "main", "index": 0}]]
+    },
+    "保存BOM审核结果": {
+      "main": [[{"node": "BOM通过后生成采购计划", "type": "main", "index": 0}]]
+    },
+    "项目状态变更 Webhook": {
+      "main": [[{"node": "更新项目状态与变更记录", "type": "main", "index": 0}]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}

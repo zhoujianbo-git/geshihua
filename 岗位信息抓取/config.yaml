@@ -1,0 +1,28 @@
+# 每平台抓取上限
+limit_per_platform: 30
+# 请求间随机延迟(秒) [min, max]
+delay_range: [1.5, 4.0]
+# 去重相似度阈值(0-1)
+dedup_threshold: 0.85
+# DeepSeek 模型
+deepseek_model: deepseek-chat
+# 各平台配置(具体 xhr_endpoint 经现场探查后填入)
+platforms:
+  boss:
+    login_url: https://www.zhipin.com/
+    search_url: https://www.zhipin.com/web/geek/job?query={q}&city={city}
+    script_path: external/boss-zhipin-scraper/scripts/boss_cdp_raw.py
+  zhaopin:
+    login_url: https://www.zhaopin.com/
+    search_url: https://sou.zhaopin.com/?kw={q}
+    xhr_endpoint_pattern: "fe-api.zhaopin.com"
+  job51:
+    login_url: https://we.51job.com/
+    search_url: https://we.51job.com/pc/search?keyword={q}
+    xhr_endpoint_pattern: "we.51job.com/api/job/search"
+  liepin:
+    login_url: https://www.liepin.com/
+    logged_out_selector: "#header-quick-menu-login"
+    search_url: https://www.liepin.com/zhaopin/?key={q}
+    xhr_endpoint_pattern: "api-c.liepin.com"
+    detail_url: https://www.liepin.com/lptjob/{job_id}

@@ -1,0 +1,74 @@
+{
+  "id": "sync-collect-wf-001",
+  "name": "跨境数据采集",
+  "nodes": [
+    {
+      "parameters": {"httpMethod":"POST","path":"sync-collect","responseMode":"lastNode","options":{}},
+      "id":"wh-sync-001","name":"Webhook","type":"n8n-nodes-base.webhook","typeVersion":1.1,
+      "position":[250,300],"webhookId":"sync-collect-wh"
+    },
+    {
+      "parameters": {"method":"GET","url":"http://host.docker.internal:8000/api/sync/mock/amazon/orders","sendQuery":true,"queryParameters":{"parameters":[{"name":"day","value":"={{ $('Webhook').first().json.body.target_day }}"}]},"sendBody":false,"sendHeaders":false,"options":{}},
+      "id":"http-amazon-001","name":"Amazon订单","type":"n8n-nodes-base.httpRequest","typeVersion":4.2,
+      "position":[450,200]
+    },
+    {
+      "parameters": {"method":"GET","url":"http://host.docker.internal:8000/api/sync/mock/tiktok/orders","sendQuery":true,"queryParameters":{"parameters":[{"name":"day","value":"={{ $('Webhook').first().json.body.target_day }}"}]},"sendBody":false,"sendHeaders":false,"options":{}},
+      "id":"http-tiktok-001","name":"TikTok订单","type":"n8n-nodes-base.httpRequest","typeVersion":4.2,
+      "position":[450,300]
+    },
+    {
+      "parameters": {"method":"GET","url":"http://host.docker.internal:8000/api/sync/mock/google_ads/spends","sendQuery":true,"queryParameters":{"parameters":[{"name":"day","value":"={{ $('Webhook').first().json.body.target_day }}"}]},"sendBody":false,"sendHeaders":false,"options":{}},
+      "id":"http-ads-001","name":"GoogleAds","type":"n8n-nodes-base.httpRequest","typeVersion":4.2,
+      "position":[450,400]
+    },
+    {
+      "parameters": {"method":"GET","url":"http://host.docker.internal:8000/api/sync/mock/erp/payments","sendQuery":true,"queryParameters":{"parameters":[{"name":"day","value":"={{ $('Webhook').first().json.body.target_day }}"}]},"sendBody":false,"sendHeaders":false,"options":{}},
+      "id":"http-erp-001","name":"ERP支付","type":"n8n-nodes-base.httpRequest","typeVersion":4.2,
+      "position":[450,500]
+    },
+    {
+      "parameters": {"mode":"append","options":{}},
+      "id":"merge-001","name":"合并AT","type":"n8n-nodes-base.merge","typeVersion":2,
+      "position":[650,250]
+    },
+    {
+      "parameters": {"mode":"append","options":{}},
+      "id":"merge-002","name":"合并GE","type":"n8n-nodes-base.merge","typeVersion":2,
+      "position":[650,450]
+    },
+    {
+      "parameters": {"mode":"append","options":{}},
+      "id":"merge-003","name":"合并全部","type":"n8n-nodes-base.merge","typeVersion":2,
+      "position":[850,350]
+    },
+    {
+      "parameters": {"mode":"runOnceForAllItems","jsCode":"const items = $input.all();\n// 从 Webhook 节点收到的 body 取 thread_id / intervention_id / callback_url\nconst webhookJson = $('Webhook').first().json;\nconst webhookBody = webhookJson?.body || webhookJson || {};\nconst thread_id = webhookBody.thread_id || '';\nconst intervention_id = webhookBody.intervention_id || '';\n// 从 HTTP 响应取数据\nconst orders = [];\nconst payments = [];\nconst ad_spends = [];\nitems.forEach(i => {\n  const json = i.json;\n  const data = json.data || [];\n  const kind = json.meta?.data_type;\n  if (kind === 'orders') orders.push(...data);\n  if (kind === 'payments') payments.push(...data);\n  if (kind === 'spends') ad_spends.push(...data);\n});\nconst callback_body = {\n  workflow_id: 'sync-collect',\n  thread_id: thread_id,\n  intervention_id: intervention_id,\n  status: 'approved',\n  result: { orders, payments, ad_spends }\n};\nreturn [{json: callback_body}];"},
+      "id":"code-merge-001","name":"合并清洗","type":"n8n-nodes-base.code","typeVersion":2,
+      "position":[1050,350]
+    },
+    {
+      "parameters": {"method":"POST","url":"http://host.docker.internal:8000/api/n8n/callback","sendBody":true,"contentType":"raw","rawContentType":"application/json","body":"={{ JSON.stringify($json) }}","options":{}},
+      "id":"http-callback-001","name":"回调Agent","type":"n8n-nodes-base.httpRequest","typeVersion":4.2,
+      "position":[1300,350]
+    }
+  ],
+  "connections": {
+    "Webhook": {"main": [[
+      {"node":"Amazon订单","type":"main","index":0},
+      {"node":"TikTok订单","type":"main","index":0},
+      {"node":"GoogleAds","type":"main","index":0},
+      {"node":"ERP支付","type":"main","index":0}
+    ]]},
+    "Amazon订单": {"main": [[{"node":"合并AT","type":"main","index":0}]]},
+    "TikTok订单": {"main": [[{"node":"合并AT","type":"main","index":1}]]},
+    "GoogleAds": {"main": [[{"node":"合并GE","type":"main","index":0}]]},
+    "ERP支付": {"main": [[{"node":"合并GE","type":"main","index":1}]]},
+    "合并AT": {"main": [[{"node":"合并全部","type":"main","index":0}]]},
+    "合并GE": {"main": [[{"node":"合并全部","type":"main","index":1}]]},
+    "合并全部": {"main": [[{"node":"合并清洗","type":"main","index":0}]]},
+    "合并清洗": {"main": [[{"node":"回调Agent","type":"main","index":0}]]}
+  },
+  "active": true,
+  "settings": {}
+}

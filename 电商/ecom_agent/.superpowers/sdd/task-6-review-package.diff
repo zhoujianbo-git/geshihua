@@ -1,0 +1,245 @@
+=== COMMITS d6e54db..HEAD ===
+65f6883 feat(sync): Task6 register sync agent in router + graph
+
+=== STAT ===
+ .../intent_router.py"                              | 11 ++++--
+ core/graph_registry.py                             | 10 +++--
+ tests/test_graph_factory.py                        | 43 ++++++++++++++++++++++
+ 3 files changed, 58 insertions(+), 6 deletions(-)
+
+=== FULL DIFF -U10 ===
+diff --git "a/agents/\350\267\257\347\224\261Agent/intent_router.py" "b/agents/\350\267\257\347\224\261Agent/intent_router.py"
+index 0ab825e..c5a57db 100644
+--- "a/agents/\350\267\257\347\224\261Agent/intent_router.py"
++++ "b/agents/\350\267\257\347\224\261Agent/intent_router.py"
+@@ -7,45 +7,47 @@
+ from __future__ import annotations
+ 
+ from typing import Any
+ 
+ from agents.base_agent import BaseAgent
+ from core.exceptions import RouterError
+ from core.state_schema import EcomState
+ 
+ 
+ # 支持的意图标签（与 graph_registry 中节点名一致）
+-INTENTS = ("guide", "order_query", "aftersale", "risk_control", "end")
++INTENTS = ("guide", "order_query", "aftersale", "risk_control", "sync", "end")
+ 
+ 
+ class RouterAgent(BaseAgent):
+     """意图路由 Agent
+ 
+-    用 LLM 判断意图，输出 5 个标签之一：
++    用 LLM 判断意图，输出 6 个标签之一：
+         - guide: 商品咨询、导购推荐、闲聊
+         - order_query: 查询订单状态、物流
+         - aftersale: 售后退换货、投诉、工单
+         - risk_control: 风控相关（大额异常、可疑交易）
++        - sync: 跨境数据同步、对账、采集、销售额查询、ROAS、广告花费
+         - end: 用户告别、结束会话
+     """
+ 
+     name = "router"
+ 
+     @property
+     def system_prompt(self) -> str:
+         return (
+             "你是电商客服路由助手。根据用户消息判断意图，"
+-            "只输出以下 5 个标签之一，不要任何其他内容：\n"
++            "只输出以下 6 个标签之一，不要任何其他内容：\n"
+             "- guide: 商品咨询、商品库存、商品价格、导购推荐、配送时效、配送政策、物流时间、FAQ、闲聊\n"
+             "- order_query: 查询已有订单的状态、物流进度、发货情况\n"
+             "- aftersale: 售后退换货、投诉、工单\n"
+             "- risk_control: 风控相关（大额异常、可疑交易）\n"
++            "- sync: 跨境数据同步、对账、采集、销售额查询、ROAS、广告花费\n"
+             "- end: 用户告别、结束会话\n"
+             "注意：询问配送时间、物流时效、发货要多久等通用政策问题归 guide；"
+             "查询某个具体订单的物流进度才归 order_query。\n"
+             "只输出标签名。"
+         )
+ 
+     async def run(self, state: EcomState) -> dict[str, Any]:
+         user_msg = self._last_user_message(state)
+ 
+         # 空消息兜底
+@@ -68,20 +70,23 @@ class RouterAgent(BaseAgent):
+         t = text.lower()
+         # 结束
+         if any(k in t for k in ("再见", "拜拜", "exit", "quit", "bye", "结束")):
+             return "end"
+         # 售后
+         if any(k in t for k in ("退货", "退款", "售后", "投诉", "工单", "换货")):
+             return "aftersale"
+         # 风控
+         if any(k in t for k in ("风控", "大额", "可疑", "异常交易", "风险")):
+             return "risk_control"
++        # 跨境数据同步/对账（优先于 guide，避免广告/销售额等被误判为商品咨询）
++        if any(k in t for k in ("对账", "同步", "采集", "roas", "广告", "销售额", "跨境")):
++            return "sync"
+         # 商品咨询/库存/价格/配送时效 FAQ（优先于订单，避免"查询库存""配送要多久"误命中）
+         if any(k in t for k in ("库存", "有没有货", "现货", "多少钱", "价格", "sku", "推荐", "商品", "导购", "配送", "到货", "快递")):
+             return "guide"
+         # 订单查询（用具体词，避免"查询"通用词误命中）
+         if any(k in t for k in ("订单", "物流", "发货", "查单")):
+             return "order_query"
+         return None
+ 
+     def _normalize_intent(self, reply: str) -> str:
+         """从 LLM 回复中提取合法标签
+diff --git a/core/graph_registry.py b/core/graph_registry.py
+index c455e1a..8768401 100644
+--- a/core/graph_registry.py
++++ b/core/graph_registry.py
+@@ -1,46 +1,47 @@
+ """电商 Agent 图注册表
+ 
+ 把所有业务 Agent 注册进 GraphFactory，构建完整对话链路：
+ 
+-    用户消息 → router → (guide|order_query|aftersale|risk_control|end) → END
++    用户消息 → router → (guide|order_query|aftersale|risk_control|sync|end) → END
+ 
+ MCP 调度中心与图生命周期绑定：
+     build_graph 创建并启动 dispatch，注入所有 Agent
+     shutdown 关闭 dispatch
+ """
+ from __future__ import annotations
+ 
+ from typing import Any, Optional
+ 
+ from langgraph.graph import END
+ 
+ from agents.售后Agent.after_sale_service import AftersaleAgent
+ from agents.导购Agent.shopping_guide import GuideAgent
+ from agents.订单Agent.order_query import OrderQueryAgent
+ from agents.风控Agent.risk_control import RiskControlAgent
+ from agents.路由Agent.intent_router import RouterAgent
++from agents.同步Agent.sync_agent import SyncAgent
+ from core.graph_factory import GraphFactory
+ from core.state_schema import EcomState
+ from llm_adapter.llm_base import LLMBase
+ from mcp_core.dispatch_center import MCPDispatchCenter
+ 
+ 
+ async def end_node(state: EcomState) -> dict[str, Any]:
+     """结束节点：输出告别语"""
+     return {"messages": [{"role": "assistant", "content": "感谢您的咨询，再见！"}]}
+ 
+ 
+ def route_by_intent(state: EcomState) -> str:
+     """路由函数：根据 state.intent 返回下一节点名"""
+     intent = state.get("intent") or "guide"
+-    valid = {"guide", "order_query", "aftersale", "risk_control", "end"}
++    valid = {"guide", "order_query", "aftersale", "risk_control", "sync", "end"}
+     return intent if intent in valid else "guide"
+ 
+ 
+ # 全局单例
+ _default_graph: Optional[Any] = None
+ _dispatch: Optional[MCPDispatchCenter] = None
+ 
+ 
+ async def build_graph(
+     llm: Optional[LLMBase] = None,
+@@ -66,39 +67,42 @@ async def build_graph(
+         await _dispatch.start()
+     else:
+         _dispatch = mcp
+ 
+     # 实例化所有 Agent（共享 llm 与 mcp）
+     router = RouterAgent(llm=llm)
+     guide = GuideAgent(llm=llm, mcp=_dispatch)
+     order_query = OrderQueryAgent(llm=llm, mcp=_dispatch)
+     aftersale = AftersaleAgent(llm=llm, mcp=_dispatch)
+     risk_control = RiskControlAgent(llm=llm, mcp=_dispatch)
++    sync = SyncAgent(llm=llm, mcp=_dispatch)
+ 
+     f.register_node("router", router.run)
+     f.register_node("guide", guide.run)
+     f.register_node("order_query", order_query.run)
+     f.register_node("aftersale", aftersale.run)
+     f.register_node("risk_control", risk_control.run)
++    f.register_node("sync", sync.run)
+     f.register_node("end", end_node)
+ 
+     f.set_entry("router")
+ 
+     f.add_conditional_edge("router", route_by_intent, {
+         "guide": "guide",
+         "order_query": "order_query",
+         "aftersale": "aftersale",
+         "risk_control": "risk_control",
++        "sync": "sync",
+         "end": "end",
+     })
+ 
+-    for node in ("guide", "order_query", "aftersale", "risk_control", "end"):
++    for node in ("guide", "order_query", "aftersale", "risk_control", "sync", "end"):
+         f.add_edge(node, END)
+ 
+     return f.build()
+ 
+ 
+ async def get_default_graph() -> Any:
+     """获取全局默认编译图（懒加载）"""
+     global _default_graph
+     if _default_graph is None:
+         _default_graph = await build_graph()
+diff --git a/tests/test_graph_factory.py b/tests/test_graph_factory.py
+index 5276a41..75c3572 100644
+--- a/tests/test_graph_factory.py
++++ b/tests/test_graph_factory.py
+@@ -127,10 +127,53 @@ def test_build_with_conditional_routing():
+     f.register_node("order", order_node)
+     f.set_entry("router")
+     f.add_conditional_edge("router", route_fn, {"guide": "guide", "order": "order"})
+     f.add_edge("guide", "__end__")
+     f.add_edge("order", "__end__")
+ 
+     graph = f.build()
+     init_state = default_state(user_id="u1", session_id="s1")
+     result = graph.invoke(init_state)
+     assert result["routed_agent"] == "order"
++
++
++# ===== sync 路由测试 =====
++
++from agents.路由Agent.intent_router import RouterAgent
++
++
++class FakeLLM:
++    """可预设回复的 LLM mock，匹配 BaseAgent 调用的 chat(messages) -> str 接口"""
++
++    def __init__(self, responses=None):
++        self.responses = list(responses) if responses else []
++        self.calls = []
++
++    async def chat(self, messages, **kwargs):
++        self.calls.append(messages)
++        return self.responses.pop(0) if self.responses else "mock reply"
++
++
++async def test_router_routes_sync_intent():
++    """sync 关键词（对账）应规则命中路由到 sync，且不调 LLM"""
++    router = RouterAgent(llm=FakeLLM())
++    state = {"messages": [{"role": "user", "content": "跑一下昨天对账"}]}
++    result = await router.run(state)
++    assert result["routed_agent"] == "sync"
++    assert result["intent"] == "sync"
++    assert router.llm.calls == []  # 规则命中，LLM 未被调用
++
++
++async def test_router_sync_keyword_wins_over_guide():
++    """sync 关键词优先于 guide：广告/销售额类问题应路由到 sync"""
++    router = RouterAgent(llm=FakeLLM())
++    state = {"messages": [{"role": "user", "content": "查一下昨天广告销售额"}]}
++    result = await router.run(state)
++    assert result["routed_agent"] == "sync"
++
++
++async def test_router_guide_keyword_still_guide():
++    """配送时效类通用咨询仍归 guide（回归保护，避免被 sync 误吞）"""
++    router = RouterAgent(llm=FakeLLM(responses=["guide"]))
++    state = {"messages": [{"role": "user", "content": "配送要多久"}]}
++    result = await router.run(state)
++    assert result["routed_agent"] == "guide"

@@ -1,0 +1,154 @@
+ecom_agent/
+├── .env.dev
+├── .gitignore
+├── requirements.txt
+├── README.md
+├── conftest.py              # pytest 全局夹具
+├── pytest.ini               # pytest 配置
+├── main.py                  # 本地调试入口（CLI 交互式控制台）
+├── server.py                # FastAPI 线上服务入口（阶段4）
+├── cli.py                   # 极简命令行：初始化知识库、清理缓存
+# 配置层
+├── config/
+│   ├── __init__.py
+│   ├── settings.py          # 主配置（环境变量加载）
+│   ├── model_config.py
+│   ├── path_config.py
+│   ├── n8n_config.py
+│   ├── redis_config.py
+│   ├── security_config.py
+│   └── log_config.py        # 日志配置 + get_logger()
+# LangGraph 核心调度层
+├── core/
+│   ├── __init__.py
+│   ├── state_schema.py      # EcomState 会话状态 schema
+│   ├── graph_factory.py     # GraphFactory 图构建器
+│   ├── graph_registry.py    # 业务图编排（注册所有 Agent 节点）
+│   ├── checkpoint_adapter.py # 检查点适配器（内存/Redis）
+│   ├── human_in_loop.py     # 人工介入管理
+│   ├── exceptions.py        # 9 个异常类
+│   └── tracer.py
+# 业务智能体
+├── agents/
+│   ├── __init__.py
+│   ├── base_agent.py        # Agent 抽象基类
+│   ├── 路由Agent/
+│   │   ├── __init__.py
+│   │   └── intent_router.py     # 意图路由（规则优先 + LLM 兜底）
+│   ├── 导购Agent/
+│   │   ├── __init__.py
+│   │   └── shopping_guide.py    # 导购咨询
+│   ├── 订单Agent/
+│   │   ├── __init__.py
+│   │   └── order_query.py       # 订单查询
+│   ├── 售后Agent/
+│   │   ├── __init__.py
+│   │   └── after_sale_service.py # 售后工单（接 N8n）
+│   ├── 风控Agent/
+│   │   ├── __init__.py
+│   │   └── risk_control.py      # 风控拦截（大额订单）
+│   └── 运营Agent/               # 命名空间包（无 __init__.py）
+│       ├── 文案 Agent/
+│       │   ├── __init__.py
+│       │   └── copywriter.py    # 占位
+│       └── 数据分析 Agent/
+│           ├── __init__.py
+│           └── data_analysis.py # 占位
+# 工具池（N8n、电商接口、RAG、Mock）
+├── tools/
+│   ├── __init__.py
+│   ├── base_tool.py
+│   ├── ecom_api/
+│   │   ├── __init__.py
+│   │   ├── goods_api.py
+│   │   ├── order_api.py
+│   │   ├── logistics_api.py
+│   │   └── stock_api.py
+│   ├── rag/
+│   │   ├── __init__.py
+│   │   ├── retriever.py
+│   │   ├── knowledge_db.py
+│   │   └── doc_loader.py
+│   ├── n8n_client/
+│   │   ├── __init__.py
+│   │   ├── webhook_client.py    # 触发 N8n 工作流
+│   │   └── callback_handler.py  # 接收 N8n 回调
+│   ├── common/
+│   │   ├── __init__.py
+│   │   ├── data_mask.py         # 脱敏工具
+│   │   ├── datetime_util.py     # 时间处理
+│   │   ├── sign_utils.py        # 签名工具
+│   │   └── retry_util.py        # 请求重试
+│   └── mock/
+│       ├── __init__.py
+│       ├── mock_order.py        # 订单 Mock 接口
+│       └── mock_goods.py        # 商品 Mock 接口
+# LLM 统一接入层
+├── llm_adapter/
+│   ├── __init__.py
+│   ├── llm_base.py          # LLMBase ABC
+│   ├── openai_compatible_llm.py  # OpenAI 兼容接口基类 + DoubaoLLM
+│   ├── deepseek_llm.py     # DeepSeek LLM
+│   ├── qwen_llm.py          # 通义千问 LLM
+│   ├── llm_factory.py       # LLM 工厂
+│   └── token_counter.py     # token 统计与裁剪
+# 网关接口层（阶段4）
+├── gateway/
+│   ├── __init__.py
+│   ├── api_router.py        # FastAPI 路由
+│   ├── session_mgr.py       # 会话管理
+│   ├── ws_server.py         # WebSocket 服务
+│   ├── n8n_callback_api.py  # N8n 回调接口
+│   └── middleware/
+│       ├── __init__.py
+│       ├── auth_middle.py   # 认证中间件
+│       ├── log_middle.py    # 日志中间件
+│       └── limit_middle.py  # 限流中间件
+# 必选基础目录
+├── logs/                    # 日志输出目录
+├── storage/
+│   ├── checkpoints/         # 检查点存储
+│   ├── knowledge_files/     # 知识库文件
+│   ├── temp_cache/          # 临时缓存
+│   └── upload/              # 上传文件
+├── n8n_workflows/
+│   ├── workflow_json/       # N8n 工作流定义
+│   ├── template/            # 模板
+│   └── readme.md
+# 轻量异步队列（阶段4）
+├── worker/
+│   ├── __init__.py
+│   ├── task_queue.py        # 任务队列
+│   ├── async_task.py        # 异步任务
+│   └── consumer.py          # 消费者
+# 基础部署文件（阶段5）
+├── deploy/
+│   ├── docker/
+│   │   ├── Dockerfile
+│   │   └── docker-compose.yml
+│   ├── nginx/
+│   │   └── nginx.conf
+│   └── shell/
+│       ├── start.sh
+│       └── stop.sh
+# 单元测试
+├── tests/
+│   ├── __init__.py
+│   ├── test_config.py           # 配置层
+│   ├── test_state_schema.py     # 状态 schema
+│   ├── test_exceptions.py       # 异常类
+│   ├── test_log_config.py       # 日志
+│   ├── test_checkpoint_adapter.py
+│   ├── test_graph_factory.py    # 图构建器
+│   ├── test_human_in_loop.py    # 人工介入
+│   ├── test_llm_adapter.py      # LLM 适配层
+│   ├── test_agents.py           # 业务 Agent + 端到端图谱
+│   ├── test_n8n_client.py       # N8n 客户端
+│   ├── test_common.py           # 通用工具
+│   ├── test_mock.py             # Mock 接口
+│   ├── test_graph_flow.py       # 图流程
+│   └── test_api.py              # API 接口
+# 文档
+└── docs/
+    ├── 大纲.md
+    └── 目录.txt

@@ -1,0 +1,61 @@
+# MCP 调度中心配置
+servers:
+  - name: order
+    transport: stdio
+    command: python
+    args: ["-m", "mcp_core.servers.order_server"]
+    enabled: true
+    max_concurrent: 10
+    connect_timeout: 5.0
+    tool_timeout: 10.0
+    health_check_interval: 60
+    circuit_breaker:
+      fail_threshold: 5
+      cooldown_seconds: 30
+    cache:
+      enabled: true
+      ttl_seconds: 60
+      max_entries: 1000
+      cacheable_tools: [get_order, list_orders]
+
+  - name: goods
+    transport: stdio
+    command: python
+    args: ["-m", "mcp_core.servers.goods_server"]
+    enabled: true
+    max_concurrent: 10
+    cache:
+      enabled: true
+      ttl_seconds: 60
+      cacheable_tools: [get_goods, search_goods, check_stock]
+
+  - name: n8n
+    transport: stdio
+    command: python
+    args: ["-m", "mcp_core.servers.n8n_server"]
+    enabled: true
+    max_concurrent: 5
+    tool_timeout: 30.0
+
+  - name: rag
+    transport: stdio
+    command: python
+    args: ["-m", "mcp_core.servers.rag_server"]
+    enabled: true
+    max_concurrent: 5
+    tool_timeout: 120.0
+    health_check_interval: 120
+
+acl:
+  router:
+    allow: []
+  guide:
+    allow: [goods.get_goods, goods.search_goods, goods.check_stock, rag.search_docs]
+  order_query:
+    allow: [order.get_order, order.list_orders, rag.search_docs]
+  aftersale:
+    allow: [order.get_order, n8n.trigger_workflow, rag.search_docs]
+  risk_control:
+    allow: [order.get_order]
+  sync:
+    allow: [n8n.trigger_workflow, order.get_order, order.list_orders]

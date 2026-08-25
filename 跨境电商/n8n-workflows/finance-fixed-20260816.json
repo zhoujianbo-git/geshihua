@@ -1,0 +1,193 @@
+{
+  "updatedAt": "2026-08-16T06:58:52.312Z",
+  "createdAt": "2026-08-11T12:53:39.736Z",
+  "id": "f5a4c1f0-f300-4880-8538-defb93aa4d86",
+  "name": "财务审批工作流",
+  "description": null,
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "finance/approval",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "node-finance-webhook",
+      "name": "接收采购审批数据 (Webhook)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "finance-approval"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:9003/api/v1/finance/receive-procurement",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "node-receive",
+      "name": "① 接收采购数据",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:9003/api/v1/finance/budget-check",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ review_id: $('接收采购审批数据 (Webhook)').item.json.body.review_id }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "node-budget",
+      "name": "② 预算校验 + AI分析",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:9003/api/v1/finance/send-finance-review",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ review_id: $('接收采购审批数据 (Webhook)').item.json.body.review_id, budget_result: $json.data }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "node-send-review",
+      "name": "③ 发送飞书复核卡片",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "final-msg",
+              "name": "message",
+              "value": "=✅ 财务流程完成：{{ $('接收采购审批数据 (Webhook)').item.json.body.review_id }}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "node-complete",
+      "name": "流程完成",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2400,
+        220
+      ]
+    }
+  ],
+  "connections": {
+    "接收采购审批数据 (Webhook)": {
+      "main": [
+        [
+          {
+            "node": "① 接收采购数据",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "① 接收采购数据": {
+      "main": [
+        [
+          {
+            "node": "② 预算校验 + AI分析",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "② 预算校验 + AI分析": {
+      "main": [
+        [
+          {
+            "node": "③ 发送飞书复核卡片",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "③ 发送飞书复核卡片": {
+      "main": [
+        [
+          {
+            "node": "流程完成",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": null,
+  "nodeGroups": [],
+  "pinData": {},
+  "versionId": "3b9552a73fc0438d8de2689d801bb4cd",
+  "activeVersionId": "3b9552a73fc0438d8de2689d801bb4cd",
+  "versionCounter": 4,
+  "triggerCount": 1,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-08-11T12:53:39.74Z",
+      "createdAt": "2026-08-11T12:53:39.74Z",
+      "role": "workflow:owner",
+      "workflowId": "f5a4c1f0-f300-4880-8538-defb93aa4d86",
+      "projectId": "xrY6NM3xUZUIg83n",
+      "project": {
+        "updatedAt": "2026-08-05T03:11:55.915Z",
+        "createdAt": "2026-08-05T03:04:42.547Z",
+        "id": "xrY6NM3xUZUIg83n",
+        "name": "zhou jianbo <3258474135@qq.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "514c9d21-d04f-4289-b29d-37b175474165"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": null,
+    "description": null
+  }
+}

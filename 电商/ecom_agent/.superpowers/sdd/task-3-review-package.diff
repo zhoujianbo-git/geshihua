@@ -1,0 +1,151 @@
+=== COMMITS 0201afe..HEAD ===
+ba777d5 feat(sync): Task3 add feishu alert + diff persistence
+
+=== STAT ===
+ core/sync_alert/__init__.py     |  1 +
+ core/sync_alert/feishu_alert.py | 77 +++++++++++++++++++++++++++++++++++++++++
+ tests/test_sync_alert.py        | 45 ++++++++++++++++++++++++
+ 3 files changed, 123 insertions(+)
+
+=== FULL DIFF -U10 ===
+diff --git a/core/sync_alert/__init__.py b/core/sync_alert/__init__.py
+new file mode 100644
+index 0000000..2b0e13c
+--- /dev/null
++++ b/core/sync_alert/__init__.py
+@@ -0,0 +1 @@
++"""M5 同步告警"""
+diff --git a/core/sync_alert/feishu_alert.py b/core/sync_alert/feishu_alert.py
+new file mode 100644
+index 0000000..34be6f3
+--- /dev/null
++++ b/core/sync_alert/feishu_alert.py
+@@ -0,0 +1,77 @@
++"""飞书 webhook 告警 + diff 落库
++
++high：@所有人；medium：普通文本；low：跳过
++"""
++from __future__ import annotations
++import json
++from datetime import date
++from typing import Optional
++import httpx
++from config.log_config import get_logger
++from config.settings import get_settings
++from core.reconcile.base import ReconcileDiff
++from core.sync_data.db import get_db_session
++from core.sync_data.models import ReconcileDiffRecord
++
++logger = get_logger("sync.alert")
++
++
++def save_diffs(diffs: list[ReconcileDiff]) -> int:
++    """diff 落库，返回条数"""
++    if not diffs:
++        return 0
++    session = get_db_session()
++    try:
++        for d in diffs:
++            rec = ReconcileDiffRecord(
++                rule=d.rule, platform=d.platform, diff_key=d.diff_key,
++                diff_type=d.diff_type, expected=d.expected, actual=d.actual,
++                severity=d.severity, detail=json.dumps(d.detail, ensure_ascii=False),
++            )
++            session.add(rec)
++        session.commit()
++        return len(diffs)
++    finally:
++        session.close()
++
++
++async def push_diff_alert(diffs: list[ReconcileDiff], day: Optional[date] = None) -> None:
++    """推送 diff 飞书告警"""
++    s = get_settings()
++    url = s.FEISHU_WEBHOOK_URL
++    if not url:
++        logger.warning("FEISHU_WEBHOOK_URL 未配置，跳过告警")
++        return
++
++    high = [d for d in diffs if d.severity == "high"]
++    medium = [d for d in diffs if d.severity == "medium"]
++    if not high and not medium:
++        return
++
++    day_str = day.isoformat() if day else "最近"
++
++    if high:
++        lines = [f"🚨【对账异常告警 - {day_str}】共 {len(high)} 条 high 级差异："]
++        for d in high[:5]:
++            lines.append(f"- [{d.platform}] {d.diff_key}: {d.diff_type}（{d.detail.get('reason','')}）")
++        if len(high) > 5:
++            lines.append(f"...还有 {len(high)-5} 条")
++        payload = {"msg_type": "text", "content": {"text": "\n".join(lines)}, "at": {"isAtAll": True}}
++        try:
++            async with httpx.AsyncClient(timeout=5.0) as client:
++                resp = await client.post(url, json=payload)
++                logger.info(f"飞书告警推送 status={resp.status_code}")
++        except Exception as e:
++            logger.error(f"飞书告警异常: {e}")
++
++    if medium:
++        lines = [f"⚠️【对账观察 - {day_str}】共 {len(medium)} 条 medium 级差异："]
++        for d in medium[:3]:
++            lines.append(f"- [{d.platform}] {d.diff_key}: {d.detail.get('reason','')}")
++        payload = {"msg_type": "text", "content": {"text": "\n".join(lines)}}
++        try:
++            async with httpx.AsyncClient(timeout=5.0) as client:
++                resp = await client.post(url, json=payload)
++                logger.info(f"飞书观察推送 status={resp.status_code}")
++        except Exception as e:
++            logger.error(f"飞书观察异常: {e}")
+diff --git a/tests/test_sync_alert.py b/tests/test_sync_alert.py
+new file mode 100644
+index 0000000..14e23c2
+--- /dev/null
++++ b/tests/test_sync_alert.py
+@@ -0,0 +1,45 @@
++import pytest
++from datetime import date
++from core.reconcile.base import ReconcileDiff
++from core.sync_alert.feishu_alert import save_diffs, push_diff_alert
++from core.sync_data.db import init_db, get_db_session
++from core.sync_data.models import ReconcileDiffRecord
++
++
++def test_save_diffs(tmp_path):
++    init_db(str(tmp_path / "test.db"))
++    diffs = [
++        ReconcileDiff(rule="order_vs_payment", platform="amazon", diff_key="O1",
++                      diff_type="missing_payment", severity="high", detail={"reason":"test"}),
++        ReconcileDiff(rule="ad_roas", platform="google_ads", diff_key="SKU-A01",
++                      diff_type="low_roas", severity="medium", detail={"reason":"观察"}),
++    ]
++    count = save_diffs(diffs)
++    assert count == 2
++    session = get_db_session()
++    recs = session.query(ReconcileDiffRecord).all()
++    assert len(recs) == 2
++    assert recs[0].severity == "high"
++    session.close()
++
++
++@pytest.mark.asyncio
++async def test_push_alert_no_webhook(monkeypatch):
++    from config.settings import get_settings
++    monkeypatch.setattr(get_settings(), "FEISHU_WEBHOOK_URL", "")
++    diffs = [ReconcileDiff(rule="x",platform="x",diff_key="x",diff_type="x",severity="high")]
++    await push_diff_alert(diffs, day=date(2026,7,15))
++
++
++@pytest.mark.asyncio
++async def test_push_alert_low_no_call(monkeypatch):
++    from config.settings import get_settings
++    monkeypatch.setattr(get_settings(), "FEISHU_WEBHOOK_URL", "http://fake")
++    diffs = [ReconcileDiff(rule="x",platform="x",diff_key="x",diff_type="x",severity="low")]
++    called = []
++    async def _fake_post(*a, **kw):
++        called.append(1)
++    import httpx
++    monkeypatch.setattr(httpx.AsyncClient, "post", _fake_post)
++    await push_diff_alert(diffs, day=date(2026,7,15))
++    assert called == []

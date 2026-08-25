@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>车间智能协同 · AI Agent 驱动</title>
+<script src="/vue.js"></script>
+<script src="/tailwind.js"></script>
+<script src="/echarts.js"></script>
+<script>
+  // 统一设计系统：主色/圆角/阴影/字号 token
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          brand: { 50:'#ecfeff',100:'#cffafe',200:'#a5f3fc',300:'#67e8f9',400:'#22d3ee',500:'#06b6d4',600:'#0891b2',700:'#0e7490',800:'#155e75',900:'#164e63' }
+        },
+        borderRadius: { xl:'0.75rem','2xl':'1rem' },
+        boxShadow: { card:'0 1px 3px rgba(0,0,0,0.08)', cardhover:'0 4px 12px rgba(0,0,0,0.10)' },
+        maxWidth: { '7xl':'80rem' }
+      }
+    }
+  }
+</script>
+<style>
+  :root { --brand:#0891b2; --brand-dark:#0e7490; }
+  * { -webkit-tap-highlight-color: transparent; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; }
+  button { touch-action: manipulation; }
+  .bar-anim { transition: width .6s ease; }
+  ::-webkit-scrollbar{height:6px;width:6px}::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:4px}
+  ::-webkit-scrollbar-track{background:transparent}
+
+  /* ===== 统一语义组件类（设计系统落地）===== */
+  .card { background:#fff; border-radius:0.75rem; border:1px solid #e2e8f0; box-shadow:0 1px 3px rgba(0,0,0,0.06); padding:1rem 1.25rem; }
+  @media(min-width:640px){ .card{ padding:1.25rem 1.5rem; } }
+  .card-accent { border:2px solid #67e8f9; }
+  .section-title { display:flex; align-items:center; gap:0.5rem; margin-bottom:0.75rem; font-weight:600; color:#0e7490; font-size:1.125rem; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:0.375rem; min-height:44px; padding:0.5rem 1rem; border-radius:0.5rem; font-size:0.875rem; font-weight:500; cursor:pointer; transition:all .15s; border:1px solid transparent; }
+  .btn-primary { background:#0891b2; color:#fff; }
+  .btn-primary:hover{ background:#0e7490; }
+  .btn-primary:disabled{ opacity:.5; }
+  .btn-ghost { background:#f1f5f9; color:#475569; border-color:#e2e8f0; }
+  .btn-ghost:hover{ background:#e2e8f0; }
+  .btn-danger { background:#e11d48; color:#fff; }
+  .btn-danger:hover{ background:#be123c; }
+  .btn-sm { min-height:40px; padding:0.375rem 0.75rem; font-size:0.75rem; }
+  .input { width:100%; min-height:44px; padding:0.5rem 0.75rem; border-radius:0.5rem; border:1px solid #cbd5e1; font-size:0.875rem; background:#fff; }
+  .input:focus{ outline:none; border-color:#0891b2; box-shadow:0 0 0 3px rgba(8,145,178,0.15); }
+  .stat-chip { display:inline-flex; align-items:center; padding:0.125rem 0.5rem; border-radius:0.375rem; font-size:0.6875rem; font-weight:500; }
+  .tab-btn { min-height:40px; padding:0.375rem 0.75rem; border-radius:0.5rem; font-size:0.875rem; font-weight:500; transition:all .15s; white-space:nowrap; }
+  .chip { min-height:36px; padding:0.25rem 0.625rem; border-radius:0.375rem; font-size:0.75rem; }
+  .progress-bar { height:0.625rem; background:#f1f5f9; border-radius:0.375rem; overflow:hidden; }
+  .progress-fill { height:100%; border-radius:0.375rem; transition:width .6s ease; }
+  .scrollbar-hide::-webkit-scrollbar{display:none}
+  .scrollbar-hide{-ms-overflow-style:none;scrollbar-width:none}
+
+  /* markdown 渲染样式 */
+  .prose-qc h1{font-size:1.25rem;font-weight:700;color:#0e7490;margin:0 0 0.75rem;padding-bottom:0.5rem;border-bottom:2px solid #67e8f9;}
+  .prose-qc h2{font-size:1.0625rem;font-weight:600;color:#155e75;margin:1rem 0 0.5rem;}
+  .prose-qc h3{font-size:0.9375rem;font-weight:600;color:#334155;margin:0.75rem 0 0.375rem;}
+  .prose-qc p{margin:0.25rem 0;font-size:0.875rem;color:#475569;line-height:1.6;}
+  .prose-qc ul{margin:0.25rem 0 0.5rem;padding-left:1.25rem;}
+  .prose-qc li{font-size:0.875rem;color:#475569;line-height:1.7;list-style:disc;}
+  .prose-qc strong{color:#0f172a;font-weight:600;}
+  .prose-qc blockquote{border-left:3px solid #22d3ee;background:#ecfeff;padding:0.5rem 0.75rem;margin:0.75rem 0;border-radius:0 0.375rem 0.375rem 0;font-size:0.8125rem;color:#475569;}
+  .prose-qc hr{border:none;border-top:1px solid #e2e8f0;margin:0.75rem 0;}
+  .prose-qc table{width:100%;border-collapse:collapse;margin:0.5rem 0;font-size:0.8125rem;}
+  .prose-qc th{background:#f1f5f9;font-weight:600;color:#334155;padding:0.375rem 0.5rem;border:1px solid #e2e8f0;text-align:left;}
+  .prose-qc td{padding:0.3rem 0.5rem;border:1px solid #e2e8f0;color:#475569;}
+  .prose-qc tbody tr:nth-child(even){background:#f8fafc;}
+  .prose-qc li strong{color:#0e7490;}
+  .prose-qc p strong{color:#0f172a;}
+
+  /* err-banner 可关闭 */
+  #err-banner{position:fixed;top:0;left:0;right:0;z-index:50;background:#fee2e2;border-bottom:2px solid #ef4444;color:#991b1b;padding:10px 40px 10px 16px;font-size:13px;font-family:monospace;white-space:pre-wrap;display:none}
+  #err-banner .close-btn{position:absolute;right:8px;top:8px;background:none;border:none;font-size:18px;color:#991b1b;cursor:pointer;padding:4px 8px;line-height:1}
+</style>
+</head>
+<body class="bg-slate-100 text-slate-800">
+<div id="err-banner"><button class="close-btn" onclick="document.getElementById('err-banner').style.display='none'">×</button></div>
+<script>
+window.onerror=function(m,s,l,c,e){var b=document.getElementById('err-banner');if(b){b.style.display='block';var t=b.querySelector('.close-btn');b.innerHTML='';b.appendChild(t);b.appendChild(document.createTextNode('JS错误: '+m+(s?'\n  at '+s+':'+l+':'+c:'')+(e&&e.stack?'\n'+e.stack:'')));}};
+window.addEventListener('unhandledrejection',function(e){var b=document.getElementById('err-banner');if(b&&e.reason){b.style.display='block';var t=b.querySelector('.close-btn');b.innerHTML='';b.appendChild(t);b.appendChild(document.createTextNode('Promise未捕获: '+(e.reason&&e.reason.message||e.reason)));}});
+</script>
+<div id="app" class="min-h-screen">
+
+  <!-- 顶栏 -->
+  <header class="bg-white border-b shadow-sm sticky top-0 z-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center gap-3 flex-wrap">
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center text-white font-bold">智</div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold leading-tight">车间智能协同</h1>
+          <p class="text-[11px] text-slate-400 leading-tight">LlamaIndex 多 Agent · AI 驱动流程</p>
+        </div>
+      </div>
+      <span class="stat-chip bg-emerald-100 text-emerald-600 shrink-0">真实流程</span>
+      <!-- Tab 移动端横向滚动 -->
+      <nav class="flex gap-1.5 ml-auto flex-wrap justify-end w-full sm:w-auto">
+        <button v-for="t in tabs" :key="t.key" @click="tab=t.key"
+          :class="['tab-btn', tab===t.key ? 'bg-cyan-600 text-white shadow' : 'text-slate-600 hover:bg-slate-100']">
+          {{ t.label }}<span v-if="t.real" class="ml-1 text-[10px] px-1 rounded bg-emerald-100 text-emerald-700">AI</span>
+        </button>
+      </nav>
+    </div>
+    <!-- 全局状态条 -->
+    <div v-if="state" class="bg-slate-50 border-t">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex items-center gap-3 sm:gap-4 flex-wrap text-xs sm:text-sm">
+        <span class="font-mono text-cyan-700 font-bold">⏱ {{ state.clock }}</span>
+        <span>待翻 <b class="text-slate-700">{{ state.counts.pendingTranslate }}</b></span>
+        <span>待排 <b class="text-slate-700">{{ state.counts.pendingSchedule }}</b></span>
+        <span>在制 <b class="text-slate-700">{{ state.counts.inProgress }}</b></span>
+        <span>待处理异常 <b class="text-rose-600">{{ state.counts.openAnomalies }}</b></span>
+        <span>案例库 <b class="text-emerald-600">{{ state.counts.cases }}</b></span>
+      <button @click="resetState" class="btn btn-sm btn-ghost text-rose-600 border-rose-200 ml-auto">↻ 重置</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-4 sm:py-6">
+
+    <!-- 🤖 AI 协同（主入口，置顶）-->
+    <section v-show="tab==='agent'" class="space-y-4">
+      <div class="card card-accent">
+        <h2 class="section-title">🤖 AI 协同 <span class="stat-chip bg-emerald-100 text-emerald-700">唯一操作入口</span></h2>
+        <p class="text-xs sm:text-sm text-slate-500 mb-3">输入自然语言指令，路由到专业 Agent（翻译/异常/简报/排产/质检/知识）真实执行并联动车间状态。LlamaIndex 为决策核心，DeepSeek 做大模型。</p>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input v-model="agentInput" @keyup.enter="askAgent" placeholder="如：翻译订单 / 生成简报 / 排产 / 录入质检：批次B042 注塑2线 收纳盒35L 毛边 12件 返工 王五" class="input flex-1" />
+          <div class="flex gap-2">
+            <button @click="startVoice('agentInput')" :class="['btn', voiceTarget==='agentInput' ? 'btn-danger animate-pulse' : 'btn-ghost']" title="语音输入">🎙</button>
+            <button @click="askAgent" :disabled="agentLoading" class="btn btn-primary flex-1 sm:flex-none">{{ agentLoading ? '处理中…' : '🚀 执行' }}</button>
+          </div>
+        </div>
+        <p v-if="voiceError" class="mt-1.5 text-xs text-amber-600">{{ voiceError }}</p>
+        <div class="mt-2 flex gap-1.5 flex-wrap">
+          <button v-for="q in agentSamples" :key="q" @click="agentInput=q" class="chip bg-slate-100 text-slate-600 hover:bg-slate-200">{{ q }}</button>
+        </div>
+        <div v-if="agentSteps.length || agentReply" class="mt-4">
+          <div class="flex items-center gap-2 mb-2 flex-wrap">
+            <span class="text-xs text-slate-400">响应 Agent：</span>
+            <span class="stat-chip bg-cyan-100 text-cyan-700">{{ agentName }}</span>
+            <span v-if="agentIntent" class="text-xs text-slate-400">意图：{{ agentIntent }}</span>
+            <span v-if="agentLoading" class="text-xs text-cyan-500 animate-pulse">处理中…</span>
+          </div>
+          <!-- 处理过程（一个可折叠框）-->
+          <div v-if="agentSteps.length" class="bg-slate-950 rounded-lg border border-slate-700 mb-2 font-mono text-xs sm:text-sm overflow-hidden">
+            <div @click="processExpanded = !processExpanded" class="flex items-center gap-2 px-3 py-2.5 cursor-pointer hover:bg-slate-900">
+              <span class="text-slate-500">{{ processExpanded ? '▼' : '▶' }}</span>
+              <span class="text-cyan-400">推理过程</span>
+              <span class="text-slate-500">（{{ agentSteps.length }} 步）</span>
+              <span v-if="!processExpanded" class="text-slate-400 truncate flex-1 ml-2">{{ agentSteps[agentSteps.length-1].content.split('\n')[0] }}</span>
+              <span v-if="agentLoading" class="ml-auto text-cyan-400 animate-pulse">处理中…</span>
+            </div>
+            <div v-if="processExpanded" class="max-h-96 overflow-y-auto px-3 pb-2">
+              <div v-for="(s,i) in agentSteps" :key="i" class="py-1.5 border-b border-slate-800 last:border-0">
+                <div class="flex items-start gap-2">
+                  <span :class="['shrink-0 text-[10px] mt-0.5', stepIconColor(s.step)]">{{ stepIcon(s.step) }}</span>
+                  <span :class="['flex-1', stepTextColor(s.step)]">
+                    <div>{{ s.content.split('\n')[0] }}</div>
+                    <div v-if="s.detail && s.detail!==s.content" class="text-slate-400 mt-0.5 whitespace-pre-wrap break-all">{{ s.detail }}</div>
+                  </span>
+                </div>
+              </div>
+              <div v-if="agentLoading && !agentReply" class="text-cyan-400 animate-pulse py-1">▍</div>
+            </div>
+          </div>
+          <!-- 最终回复 -->
+          <div v-if="agentReply" class="bg-slate-50 rounded-lg p-4 text-sm text-slate-700 whitespace-pre-wrap">{{ agentReply }}</div>
+          <p class="mt-2 text-xs text-emerald-600" v-if="agentTouchedState">✓ 已联动车间状态，可切到对应模块查看变化</p>
+        </div>
+        <p v-if="agentError" class="mt-2 text-xs text-rose-500">{{ agentError }}</p>
+      </div>
+      <p class="text-center text-xs text-slate-400">↑ 所有流程由 AI Agent 驱动。下方各 Tab 为只读状态视图，不可手动操作。</p>
+    </section>
+
+    <!-- ① 订单（只读展示）-->
+    <section v-show="tab==='order'" class="space-y-4" v-if="state">
+      <div class="card">
+        <h2 class="section-title">① 外销订单（状态视图）
+          <button v-if="selectedWorkOrder" @click="downloadDoc('/doc/workorder?woId=' + encodeURIComponent(selectedWorkOrder.id))" class="btn btn-sm btn-ghost text-blue-600 border-blue-200 ml-auto">📄 导出当前工单</button>
+        </h2>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div>
+            <p class="text-xs text-slate-400 mb-2 font-medium">待翻译</p>
+            <div v-if="pendingOrders.length" class="space-y-2">
+              <div v-for="o in pendingOrders" :key="o.id" class="border border-slate-200 rounded-lg p-3">
+                <p class="text-sm font-medium">{{ o.no }} <span class="text-xs text-slate-400">{{ o.customerEN }} ({{ o.customerCN }})</span></p>
+                <pre class="mt-1 bg-slate-50 p-2 rounded text-xs text-slate-600 whitespace-pre-wrap overflow-x-auto">{{ o.rawText }}</pre>
+              </div>
+            </div>
+            <p v-else class="text-sm text-slate-400 py-2">无待翻译订单</p>
+          </div>
+          <div>
+            <p class="text-xs text-slate-400 mb-2 font-medium">已生成工单（由翻译Agent创建）</p>
+            <div v-if="workOrders.length" class="space-y-2">
+              <div v-for="w in workOrders" :key="w.id" @click="selectWorkOrder(w)" :class="['border rounded-lg p-3 cursor-pointer transition', selectedWorkOrder && selectedWorkOrder.id===w.id ? 'border-cyan-400 bg-cyan-50' : 'border-slate-200 hover:bg-slate-50']">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-sm font-medium">{{ w.no }}</span>
+                  <span v-if="w.sku" class="stat-chip bg-cyan-100 text-cyan-700">{{ w.sku }}</span>
+                  <span :class="['stat-chip ml-auto', statusColor(w.status)]">{{ w.status }}</span>
+                </div>
+                <p class="mt-1 text-xs text-slate-500">{{ w.product }} · {{ w.qty }}{{ w.unit }} · 交期 {{ w.deliveryDate }}</p>
+                <div class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500">
+                  <span v-if="w.suggestedLine">建议 {{ w.suggestedLine }}</span>
+                  <span v-if="w.priority">优先级 {{ w.priority }}</span>
+                  <span v-if="w.materialReady">齐套 {{ w.materialReady }}</span>
+                  <span v-if="w.line">当前 {{ w.line }} · 进度 {{ w.progress }}%</span>
+                  <span v-if="w.goodQty || w.badQty">良{{ w.goodQty }}/不良{{ w.badQty }}</span>
+                </div>
+                <div class="mt-2 flex items-center gap-2">
+                  <button @click.stop="downloadDoc('/doc/workorder?woId=' + encodeURIComponent(w.id))" class="btn btn-xs btn-ghost text-blue-600 border-blue-200 ml-auto">📄 导出</button>
+                </div>
+              </div>
+            </div>
+            <p v-else class="text-sm text-slate-400 py-2">无工单（让翻译Agent翻译订单后生成）</p>
+          </div>
+        </div>
+      </div>
+
+      <div v-if="selectedWorkOrder" class="card">
+        <h2 class="section-title">SKU 模板依据
+          <span v-if="selectedWorkOrder.sku" class="stat-chip bg-slate-100 text-slate-600 ml-auto">{{ selectedWorkOrder.sku }}</span>
+        </h2>
+        <p class="text-xs text-slate-400 mb-3">订单原文 → AI翻译 → SKU模板 · 生成 {{ selectedWorkOrder.createdAt || '—' }}</p>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4 text-sm">
+          <div class="border border-slate-200 rounded-lg p-3">
+            <p class="text-xs text-slate-400 mb-1">产品</p>
+            <p class="text-slate-700">{{ selectedWorkOrder.product || '—' }}</p>
+          </div>
+          <div class="border border-slate-200 rounded-lg p-3">
+            <p class="text-xs text-slate-400 mb-1">规格</p>
+            <p class="text-slate-700">{{ selectedWorkOrder.spec || '—' }}</p>
+          </div>
+          <div class="border border-slate-200 rounded-lg p-3">
+            <p class="text-xs text-slate-400 mb-1">齐套说明</p>
+            <p class="text-slate-700">{{ selectedWorkOrder.materialReady || '—' }}</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="overflow-x-auto">
+            <h3 class="text-sm font-semibold text-slate-700 mb-2">工艺路线</h3>
+            <table v-if="selectedWorkOrder.processes && selectedWorkOrder.processes.length" class="w-full text-sm">
+              <thead><tr class="text-xs text-slate-400 border-b border-slate-200"><th class="text-left pb-2 pr-3">序</th><th class="text-left pb-2 pr-3">工序</th><th class="text-left pb-2 pr-3">产线</th><th class="text-left pb-2 pr-3">模具</th><th class="text-left pb-2">标准工时</th></tr></thead>
+              <tbody>
+                <tr v-for="p in selectedWorkOrder.processes" :key="p.seq" class="border-b border-slate-100">
+                  <td class="py-2 pr-3 whitespace-nowrap">{{ p.seq }}</td>
+                  <td class="py-2 pr-3 whitespace-nowrap">{{ p.name }}</td>
+                  <td class="py-2 pr-3 whitespace-nowrap">{{ p.line || '—' }}</td>
+                  <td class="py-2 pr-3 whitespace-nowrap">{{ p.mold || '—' }}</td>
+                  <td class="py-2 whitespace-nowrap">{{ p.stdTime || '—' }}</td>
+                </tr>
+              </tbody>
+            </table>
+            <p v-else class="text-sm text-slate-400 border border-dashed border-slate-200 rounded-lg p-3">无模板工序</p>
+          </div>
+          <div class="overflow-x-auto">
+            <h3 class="text-sm font-semibold text-slate-700 mb-2">物料 BOM</h3>
+            <table v-if="selectedWorkOrder.bom && selectedWorkOrder.bom.length" class="w-full text-sm">
+              <thead><tr class="text-xs text-slate-400 border-b border-slate-200"><th class="text-left pb-2 pr-3">物料</th><th class="text-left pb-2 pr-3">编码</th><th class="text-left pb-2 pr-3">数量</th><th class="text-left pb-2 pr-3">单位</th><th class="text-left pb-2 pr-3">损耗率</th><th class="text-left pb-2">备注</th></tr></thead>
+              <tbody>
+                <tr v-for="(b, bi) in selectedWorkOrder.bom" :key="bi" class="border-b border-slate-100">
+                  <td class="py-2 pr-3 whitespace-nowrap">{{ b.material }}</td>
+                  <td class="py-2 pr-3 whitespace-nowrap">{{ b.code || '—' }}</td>
+                  <td class="py-2 pr-3 whitespace-nowrap">{{ b.qty }}</td>
+                  <td class="py-2 pr-3 whitespace-nowrap">{{ b.unit }}</td>
+                  <td class="py-2 pr-3 whitespace-nowrap">{{ b.lossRate || '—' }}</td>
+                  <td class="py-2 whitespace-nowrap">{{ b.note || '—' }}</td>
+                </tr>
+              </tbody>
+            </table>
+            <p v-else class="text-sm text-slate-400 border border-dashed border-slate-200 rounded-lg p-3">无模板BOM</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ② 异常智能监控 + 实时播报 -->
+    <section v-show="tab==='abnormal'" v-if="state" class="space-y-4">
+      <div class="bg-rose-50 border border-rose-200 rounded-xl p-4">
+        <h2 class="font-semibold text-rose-600 mb-1 text-lg">② 生产异常智能监控 + 实时播报</h2>
+        <p class="text-xs sm:text-sm text-slate-500 mb-3">对接 MES 实时采集设备状态/生产进度/工序报工 → 自动识别设备故障、进度滞后、良品率异常 → <b class="text-rose-600">异常产生即主动推送车间沟通群</b>（无需人工巡查发现）</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div v-for="l in state.lines" :key="l.name" class="bg-white rounded-lg p-3 border">
+            <div class="flex items-center justify-between">
+              <span class="font-medium text-sm">{{ l.name }}</span>
+              <span :class="['stat-chip', l.status==='运行'?'bg-emerald-100 text-emerald-700':'bg-rose-100 text-rose-700']">{{ l.status }}</span>
+            </div>
+            <div class="mt-1 text-xs text-slate-400">利用率 {{ l.utilization }}% · 良品率 {{ l.yield }}%</div>
+            <div class="progress-bar mt-1"><div class="progress-fill bg-cyan-500" :style="{width: l.utilization+'%'}"></div></div>
+            <p v-if="l.reason" class="mt-1 text-xs text-rose-500">⚠ {{ l.reason }}</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 已推送异常播报 -->
+      <div class="card">
+        <h2 class="section-title text-rose-600">📢 异常播报记录（自动推送车间群）<button @click="downloadDoc('/doc/anomaly-report')" class="btn btn-sm btn-ghost text-blue-600 border-blue-200 ml-auto">📄 导出</button></h2>
+        <p class="text-xs text-slate-400 mb-3">异常产生即自动推送（含报工不良率>5%、质检不良>10件触发），无需人工巡查。已推送 {{ pushedAnomalies.length }} 条。</p>
+        <div class="space-y-2">
+          <div v-for="a in state.anomalies" :key="a.id" class="border border-slate-200 rounded-lg p-3">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span :class="['stat-chip', a.level==='高'?'bg-rose-100 text-rose-700':a.level==='中'?'bg-amber-100 text-amber-700':'bg-slate-100 text-slate-600']">{{ a.level }}</span>
+              <span class="text-sm font-medium">{{ a.type }}</span>
+              <span class="text-xs text-slate-400">{{ a.line }} · {{ a.time }}</span>
+              <span v-if="a.pushed" class="stat-chip bg-emerald-100 text-emerald-700">📢 已推送</span>
+              <div class="ml-auto flex items-center gap-2">
+                <button @click="pushFeishu(a.id)" class="btn btn-sm" style="background:#3370ff;color:#fff;min-height:34px">🔔 推送飞书</button>
+                <span :class="['stat-chip', a.status==='已处理'?'bg-emerald-100 text-emerald-700':'bg-amber-100 text-amber-700']">{{ a.status }}</span>
+              </div>
+            </div>
+            <p class="mt-1 text-sm text-slate-600">{{ a.desc }}</p>
+            <div v-if="a.timeline.length>1" class="mt-2 flex gap-2 flex-wrap text-xs">
+              <span v-for="(s,i) in a.timeline" :key="i" class="text-slate-500">{{ s.step }}<span class="text-slate-400">({{s.time}})</span><span v-if="i<a.timeline.length-1" class="text-slate-300 mx-1">→</span></span>
+            </div>
+            <p v-if="a.resolution" class="mt-1 text-xs text-emerald-600">对策：{{ a.resolution }}</p>
+            <p v-if="feishuResult[a.id]" class="mt-1 text-xs" :class="feishuResult[a.id].ok ? 'text-emerald-600' : 'text-rose-500'">{{ feishuResult[a.id].ok ? '✓ 已推送到飞书' : '✗ ' + (feishuResult[a.id].error || '推送失败') }}</p>
+          </div>
+        </div>
+        <p v-if="!state.anomalies.length" class="text-sm text-slate-400 py-4 text-center">暂无异常 · 各产线运行正常</p>
+      </div>
+    </section>
+
+    <!-- ③ 简报（列表管理 + markdown 详情）-->
+    <section v-show="tab==='briefing'" class="space-y-4">
+      <!-- 简报列表 -->
+      <div class="card">
+        <h2 class="section-title">③ 简报列表（{{ state.briefings.length }} 份）</h2>
+        <p class="text-xs text-slate-400 mb-3">简报由🤖AI协同面板输入"生成晨会/夕会简报"产生，自动归档到此列表。点击查看详情，可导出 Word。</p>
+        <div v-if="state.briefings.length" class="space-y-2">
+          <div v-for="b in state.briefings" :key="b.id" @click="selectBriefing(b)" :class="['border rounded-lg p-3 cursor-pointer transition', selectedBriefingId===b.id ? 'border-cyan-400 bg-cyan-50' : 'border-slate-200 hover:bg-slate-50']">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="stat-chip bg-cyan-100 text-cyan-700">{{ b.type==='morning'?'晨会':'夕会' }}</span>
+              <span class="text-sm font-medium">{{ b.title }}</span>
+              <span class="text-xs text-slate-400 ml-auto">{{ b.clock }}</span>
+            </div>
+            <p class="mt-1 text-xs text-slate-500 truncate">{{ b.summary }}</p>
+          </div>
+        </div>
+        <p v-else class="text-sm text-slate-400 py-4 text-center">暂无简报，到🤖AI协同输入"生成晨会简报"</p>
+      </div>
+      <!-- 简报详情 -->
+      <div class="card">
+        <h2 class="section-title">简报详情
+          <button v-if="selectedBriefing" @click="downloadDoc('/doc/briefing?id=' + selectedBriefing.id)" class="btn btn-sm btn-ghost text-blue-600 border-blue-200 ml-auto">📄 导出此简报</button>
+        </h2>
+        <div v-if="selectedBriefing && selectedBriefing.aiText" class="prose-qc" v-html="md2html(selectedBriefing.aiText)"></div>
+        <details v-if="selectedBriefing && selectedBriefing.markdown" class="mt-4">
+          <summary class="text-xs text-slate-500 cursor-pointer">查看结构化数据（聚合源数据）</summary>
+          <div class="prose-qc mt-2" v-html="md2html(selectedBriefing.markdown)"></div>
+        </details>
+        <div v-if="!selectedBriefing || (!selectedBriefing.aiText && !selectedBriefing.markdown)" class="text-sm text-slate-400 py-8 text-center">点击上方简报查看详情</div>
+      </div>
+    </section>
+
+    <!-- ④ 排产（决策工作台 + 建议列表）-->
+    <section v-show="tab==='scheduling'" v-if="state" class="space-y-4">
+      <div class="card">
+        <h2 class="section-title">
+          ④ 排产决策工作台（AI辅助建议，人工决策）
+          <button @click="downloadDoc('/doc/schedule-plan')" class="btn btn-sm btn-ghost text-blue-600 border-blue-200 ml-auto">📄 导出</button>
+        </h2>
+        <button @click="genScheduleAdvice" :disabled="schedLoading" class="btn btn-primary w-full mb-3">
+          {{ schedLoading ? '🤖 AI 分析排产中…' : '🤖 生成排产建议' }}
+        </button>
+        <div v-if="schedSteps.length" class="bg-slate-950 rounded-lg border border-slate-700 mb-3 font-mono text-xs sm:text-sm overflow-hidden">
+          <div @click="schedExpanded = !schedExpanded" class="flex items-center gap-2 px-3 py-2.5 cursor-pointer hover:bg-slate-900">
+            <span class="text-slate-500">{{ schedExpanded ? '▼' : '▶' }}</span>
+            <span class="text-cyan-400">排产分析过程</span>
+            <span class="text-slate-500">（{{ schedSteps.length }} 步）</span>
+            <span v-if="!schedExpanded" class="text-slate-400 truncate flex-1 ml-2">{{ schedSteps[schedSteps.length-1].content.split('\n')[0] }}</span>
+          </div>
+          <div v-if="schedExpanded" class="max-h-80 overflow-y-auto px-3 pb-2">
+            <div v-for="(s,i) in schedSteps" :key="i" class="py-1.5">
+              <div class="flex items-start gap-2">
+                <span :class="['shrink-0 text-[10px] mt-0.5', stepIconColor(s.step)]">{{ stepIcon(s.step) }}</span>
+                <span :class="['flex-1', stepTextColor(s.step)]">
+                  <div>{{ s.content.split('\n')[0] }}</div>
+                  <div v-if="s.detail && s.detail!==s.content" class="text-slate-400 mt-0.5 whitespace-pre-wrap break-all">{{ s.detail }}</div>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p v-if="schedAdvice" class="text-xs text-emerald-600 mb-3">{{ schedAdvice }}</p>
+        <p v-if="schedError" class="text-xs text-rose-500 mb-3">{{ schedError }}</p>
+      </div>
+
+      <!-- 排产建议列表 -->
+      <div class="card">
+        <h2 class="section-title">排产建议列表（{{ state.schedules.length }} 份）</h2>
+        <p class="text-xs text-slate-400 mb-3">排产建议由🤖AI协同面板或上方"生成排产建议"产生，自动归档到此列表。点击查看详情。</p>
+        <div v-if="state.schedules.length" class="space-y-2">
+          <div v-for="s in state.schedules" :key="s.id" @click="selectSched(s)" :class="['border rounded-lg p-3 cursor-pointer transition', selectedSchedId===s.id ? 'border-cyan-400 bg-cyan-50' : 'border-slate-200 hover:bg-slate-50']">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="stat-chip bg-cyan-100 text-cyan-700">{{ s.id }}</span>
+              <span class="text-sm font-medium">{{ s.title }}</span>
+              <span class="text-xs text-slate-400 ml-auto">{{ s.clock }}</span>
+            </div>
+            <p class="mt-1 text-xs text-slate-500 truncate">{{ s.summary }}</p>
+          </div>
+        </div>
+        <p v-else class="text-sm text-slate-400 py-4 text-center">暂无建议，点上方"生成排产建议"或到🤖面板输入</p>
+      </div>
+
+      <!-- 建议详情 -->
+      <div class="card">
+        <h2 class="section-title">排产建议详情</h2>
+        <div v-if="selectedSched && selectedSched.aiText" class="prose-qc" v-html="md2html(selectedSched.aiText)"></div>
+        <div v-else class="text-sm text-slate-400 py-8 text-center">点击上方建议查看详情</div>
+      </div>
+
+      <!-- 工单现状 + 产线负荷 -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="card">
+          <h3 class="font-semibold text-cyan-700 mb-3 text-sm">工单现状</h3>
+          <div v-if="workOrders.length" class="space-y-2">
+            <div v-for="w in workOrders" :key="w.id" class="border border-slate-200 rounded-lg p-3">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-sm font-medium">{{ w.no }}</span>
+                <span class="text-xs text-slate-400">{{ w.product }} · {{ w.qty }}{{ w.unit }}</span>
+                <span :class="['stat-chip ml-auto', statusColor(w.status)]">{{ w.status }}</span>
+              </div>
+              <p class="mt-1 text-xs text-slate-500" v-if="w.line">产线 {{ w.line }} · 交期 {{ w.deliveryDate }}</p>
+              <p class="mt-1 text-xs text-slate-400" v-else>交期 {{ w.deliveryDate }} · 物料 {{ w.materialReady || '—' }}</p>
+              <div v-if="w.progress>0" class="progress-bar mt-1"><div class="progress-fill bg-cyan-500" :style="{width: w.progress+'%'}"></div></div>
+            </div>
+          </div>
+          <p v-else class="text-sm text-slate-400 py-2">无工单</p>
+        </div>
+        <div class="card">
+          <h3 class="font-semibold text-cyan-700 mb-3 text-sm">产线负荷</h3>
+          <div v-for="l in state.lines" :key="l.name" class="mb-3">
+            <div class="flex justify-between text-xs mb-1"><span>{{ l.name }} <span v-if="l.woId" class="text-cyan-600">· {{ l.woId }}</span><span v-if="l.reason" class="text-rose-500">· {{ l.reason }}</span></span><span class="text-slate-400">{{ l.utilization }}%</span></div>
+            <div class="progress-bar"><div class="progress-fill bg-blue-500" :style="{width: l.utilization+'%'}"></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ⑤ 质检（语音录入 + 结构化核对 + 趋势图 + 台账展示）-->
+    <section v-show="tab==='inspection'" v-if="state" class="space-y-4">
+      <div class="bg-white rounded-xl p-5 shadow-sm border">
+        <h2 class="section-title">⑤ 质检台账（语音录入 + 结构化核对）<button @click="downloadDoc('/doc/inspection-report')" class="btn btn-sm btn-ghost text-blue-600 border-blue-200 ml-auto">📄 导出</button></h2>
+
+        <!-- 趋势图（ECharts，自适应）-->
+        <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 mb-3">
+          <div class="flex items-center gap-3 mb-2 flex-wrap">
+            <span class="text-sm font-medium text-slate-700">📊 不良趋势</span>
+            <div class="flex gap-1 ml-auto">
+              <button @click="qcTrendMode='line'" :class="['btn btn-xs', qcTrendMode==='line' ? 'btn-primary' : 'btn-ghost']" style="font-size:12px;min-height:32px">按产线</button>
+              <button @click="qcTrendMode='defect'" :class="['btn btn-xs', qcTrendMode==='defect' ? 'btn-primary' : 'btn-ghost']" style="font-size:12px;min-height:32px">按不良类型</button>
+            </div>
+          </div>
+          <div ref="qcChartEl" style="width:100%;height:280px"></div>
+          <p v-if="!qcTrendData || qcTrendData.dates.length <= 1" class="text-xs text-slate-400 text-center py-4">历史数据不足，需多天记录才能展示趋势</p>
+        </div>
+
+        <!-- 语音/文本录入区 -->
+        <div class="bg-cyan-50 border border-cyan-200 rounded-lg p-3 mb-3">
+          <p class="text-xs text-slate-500 mb-2">🎙 语音录入质检：点麦克风口述，支持一次录入多条（用逗号/分号/句号分隔），AI自动抽取结构化数据供人工核对</p>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input v-model="qcVoiceInput" placeholder="例：注塑1线 B077 毛边12件 返工 王五，B078 缩水8件 报废 李四" class="input flex-1" />
+            <div class="flex gap-2">
+              <button @click="startVoice('qcVoiceInput')" :class="['btn', voiceTarget==='qcVoiceInput' ? 'btn-danger animate-pulse' : 'btn-ghost']" title="语音口述">🎙</button>
+              <button @click="extractQc" :disabled="qcVoiceLoading" class="btn btn-primary flex-1 sm:flex-none" style="background:#0891b2">{{ qcVoiceLoading ? 'AI提取中…' : '🤖 AI提取' }}</button>
+            </div>
+          </div>
+          <p v-if="qcVoiceError" class="mt-2 text-xs text-rose-500">{{ qcVoiceError }}</p>
+        </div>
+
+        <!-- 批量草稿核对区（AI提取后展示多条） -->
+        <div v-if="qcDrafts.length > 0" class="bg-slate-50 border border-slate-300 rounded-lg p-4 mb-3">
+          <div class="flex items-center gap-2 mb-3">
+            <span class="text-sm font-medium text-slate-700">📋 AI提取结果 · 共 {{ qcDrafts.length }} 条 · 请逐条核对修改</span>
+            <button @click="addDraft" class="btn btn-xs btn-ghost text-blue-600 border-blue-200 ml-auto" style="font-size:12px">+ 添加一条</button>
+          </div>
+          <div v-for="(draft, di) in qcDrafts" :key="di" class="bg-white border border-slate-200 rounded-lg p-3 mb-2">
+            <div class="flex items-center gap-2 mb-2">
+              <span class="text-xs font-medium text-slate-400">记录 {{ di + 1 }}</span>
+              <button @click="removeDraft(di)" class="ml-auto text-xs text-rose-500 hover:text-rose-700">✕ 删除</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div>
+                <label class="block text-xs text-slate-500 mb-1">批次号</label>
+                <input v-model="draft.batchNo" class="input" placeholder="如 B077" />
+              </div>
+              <div>
+                <label class="block text-xs text-slate-500 mb-1">产线</label>
+                <input v-model="draft.line" class="input" placeholder="如 注塑1线" />
+              </div>
+              <div>
+                <label class="block text-xs text-slate-500 mb-1">产品</label>
+                <input v-model="draft.product" class="input" placeholder="如 收纳盒25L" />
+              </div>
+              <div>
+                <label class="block text-xs text-slate-500 mb-1">不良类型</label>
+                <select v-model="draft.defectType" class="input">
+                  <option value="">— 请选择 —</option>
+                  <option v-for="dt in defectTypes" :key="dt" :value="dt">{{ dt }}</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs text-slate-500 mb-1">数量（件）</label>
+                <input v-model="draft.count" type="number" min="0" class="input" placeholder="如 12" />
+              </div>
+              <div>
+                <label class="block text-xs text-slate-500 mb-1">处置方式</label>
+                <select v-model="draft.disposal" class="input">
+                  <option value="">— 请选择 —</option>
+                  <option v-for="dp in disposalOptions" :key="dp" :value="dp">{{ dp }}</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs text-slate-500 mb-1">责任人</label>
+                <input v-model="draft.responsible" class="input" placeholder="如 王五" />
+              </div>
+              <div>
+                <label class="block text-xs text-slate-500 mb-1">照片（可选）</label>
+                <div class="flex items-center gap-2">
+                  <label class="btn btn-xs btn-ghost border-slate-300 cursor-pointer" style="font-size:12px">
+                    📷 拍照/上传
+                    <input type="file" accept="image/*" capture="environment" class="hidden" @change="(e) => onQcPhoto(e, di)" style="display:none" />
+                  </label>
+                  <div class="flex gap-1">
+                    <img v-for="(p, pi) in (draft.photoPreviews || [])" :key="pi" :src="p" class="w-10 h-10 object-cover rounded border border-slate-200" @click="removeQcPhoto(di, pi)" title="点击移除" />
+                  </div>
+                </div>
+              </div>
+              <div class="sm:col-span-2 lg:col-span-4">
+                <label class="block text-xs text-slate-500 mb-1">详细描述</label>
+                <textarea v-model="draft.detailDesc" rows="2" class="input" style="min-height:72px" placeholder="缺陷现象、原因线索或处理说明"></textarea>
+              </div>
+            </div>
+          </div>
+          <div class="flex gap-2 mt-4">
+            <button @click="confirmQcBatch" :disabled="qcSubmitting" class="btn btn-primary" style="background:#059669">{{ qcSubmitting ? '入库中…' : '✓ 全部确认入库' }}</button>
+            <button @click="cancelDrafts" class="btn btn-ghost">全部取消</button>
+          </div>
+          <p v-if="qcSubmitError" class="mt-2 text-xs text-rose-500">{{ qcSubmitError }}</p>
+        </div>
+
+        <!-- 台账表格 -->
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead><tr class="text-xs text-slate-400"><th class="text-left pb-1 pr-3 whitespace-nowrap">批次</th><th class="text-left pb-1 pr-3 whitespace-nowrap">产线</th><th class="text-left pb-1 pr-3 whitespace-nowrap">产品</th><th class="text-left pb-1 pr-3 whitespace-nowrap">不良类型</th><th class="text-left pb-1 pr-3 whitespace-nowrap">数量</th><th class="text-left pb-1 pr-3 whitespace-nowrap">处置</th><th class="text-left pb-1 pr-3 whitespace-nowrap">详细描述</th><th class="text-left pb-1 pr-3 whitespace-nowrap">责任人</th><th class="text-left pb-1 pr-3 whitespace-nowrap">照片</th><th class="text-left pb-1 whitespace-nowrap">时间</th></tr></thead>
+            <tbody>
+              <tr v-for="(l,i) in state.inspections" :key="i" class="border-t border-slate-100">
+                <td class="py-1.5 pr-3 text-xs whitespace-nowrap">{{ l.batchNo }}</td><td class="py-1.5 pr-3 whitespace-nowrap">{{ l.line }}</td><td class="py-1.5 pr-3 text-xs">{{ l.product }}</td><td class="py-1.5 pr-3">{{ l.defectType }}</td><td class="py-1.5 pr-3">{{ l.count }}</td><td class="py-1.5 pr-3">{{ l.disposal }}</td><td class="py-1.5 pr-3 text-xs text-slate-500" style="max-width:200px">{{ l.detailDesc || '—' }}</td><td class="py-1.5 pr-3">{{ l.responsible }}</td><td class="py-1.5 pr-3"><div v-if="l.photos && l.photos.length" class="flex gap-1"><a v-for="(p,pi) in l.photos" :key="pi" :href="p" target="_blank"><img :src="p" class="w-8 h-8 object-cover rounded border border-slate-200" /></a></div><span v-else class="text-xs text-slate-300">—</span></td><td class="py-1.5 text-xs whitespace-nowrap">{{ l.date ? l.date.slice(5) + ' ' : '' }}{{ l.time }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p v-if="!state.inspections.length" class="text-sm text-slate-400 py-4 text-center">无台账记录</p>
+      </div>
+    </section>
+
+    <!-- ⑥ 知识库（真实 RAG 问答）-->
+    <section v-show="tab==='knowledge'" v-if="state" class="space-y-4">
+      <div class="card">
+        <h2 class="section-title">⑥ 生产知识库问答 <span class="stat-chip bg-emerald-100 text-emerald-700">真实 RAG</span></h2>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input v-model="chatInput" @keyup.enter="ask" placeholder="如：注塑机报警 E03 怎么处理？" class="input flex-1" />
+          <div class="flex gap-2">
+            <button @click="startVoice('chatInput')" :class="['btn', voiceTarget==='chatInput' ? 'btn-danger animate-pulse' : 'btn-ghost']" title="语音输入">🎙</button>
+            <button @click="ask" :disabled="chatLoading" class="btn btn-primary flex-1 sm:flex-none">{{ chatLoading ? '问答中…' : '🔍 搜索' }}</button>
+          </div>
+        </div>
+        <div class="mt-2 flex gap-1.5 flex-wrap">
+          <button v-for="q in sampleQuestions" :key="q" @click="chatInput=q" class="chip bg-slate-100 text-slate-600 hover:bg-slate-200">{{ q }}</button>
+        </div>
+        <div v-if="chatReply" class="mt-4 bg-slate-50 rounded-lg p-4">
+          <p class="text-xs text-slate-400 mb-2">AI 回答</p>
+          <p class="text-sm text-slate-700 whitespace-pre-wrap">{{ chatReply }}</p>
+          <div v-if="chatSources.length" class="mt-3 border-t border-slate-200 pt-2">
+            <p class="text-xs text-slate-400 mb-1">来源条目</p>
+            <div v-for="(s,i) in chatSources" :key="i" class="text-xs bg-white border border-slate-200 rounded p-2 mb-1">
+              <p class="font-medium text-cyan-700">{{ s.title }}</p>
+              <p class="text-slate-500 mt-0.5">{{ s.snippet }}…</p>
+            </div>
+          </div>
+        </div>
+        <p v-if="chatError" class="mt-2 text-xs text-rose-500">{{ chatError }}</p>
+      </div>
+
+      <!-- 经验访谈录音 -->
+      <div class="card card-accent" style="border-color:#a7f3d0">
+        <h3 class="font-semibold text-sm mb-1 flex items-center">🎙 经验访谈录音入库 <span class="stat-chip bg-emerald-100 text-emerald-700 ml-2">新增经验</span></h3>
+        <p class="text-xs text-slate-400 mb-3">拿手机全程录音，采访老师傅一问一答；结束后 AI 自动转写→DeepSeek 提取经验→写入知识库→重建索引，以后问答能检索到。</p>
+        <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+          <button @click="toggleInterviewRecord"
+            :class="['btn', ivRecording ? 'btn-danger animate-pulse' : '']" :style="ivRecording ? '' : 'background:#059669'">
+            {{ ivRecording ? '⏹ 停止并入库' : '🎙 开始录音' }}
+          </button>
+          <span v-if="ivRecording" class="text-xs text-rose-600 font-mono">录音中… {{ ivSeconds }}秒</span>
+          <span v-else class="text-xs text-slate-400">点击开始，采访完点停止自动入库</span>
+        </div>
+        <p v-if="ivError" class="mt-2 text-xs text-amber-600">{{ ivError }}</p>
+        <div v-if="ivProcessing" class="mt-3 text-sm text-slate-500 animate-pulse">⏳ AI 转写+提炼经验+重建索引中…（较长录音需数秒~数十秒）</div>
+        <div v-if="ivResult" class="mt-4 space-y-2">
+          <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-3">
+            <p class="text-xs text-emerald-700 font-medium">✓ 已入库：{{ ivResult.docName }}（知识库现有 {{ ivResult.docCount }} 篇）</p>
+          </div>
+          <details class="bg-slate-50 rounded-lg p-3">
+            <summary class="text-xs text-slate-500 cursor-pointer">查看转写原文</summary>
+            <p class="mt-2 text-xs text-slate-600 whitespace-pre-wrap">{{ ivResult.transcript }}</p>
+          </details>
+          <details class="bg-slate-50 rounded-lg p-3" open>
+            <summary class="text-xs text-slate-500 cursor-pointer">查看提炼的经验文档</summary>
+            <pre class="mt-2 text-xs text-slate-700 whitespace-pre-wrap overflow-x-auto">{{ ivResult.mdPreview }}…</pre>
+          </details>
+          <p class="text-xs text-emerald-600">现在可在上方问答框提问，知识库能检索到刚入库的经验</p>
+        </div>
+      </div>
+
+      <!-- 文本文件导入入库 -->
+      <div class="card" style="border-color:#a7f3d0">
+        <h3 class="font-semibold text-sm mb-1 flex items-center">📄 文本文件导入入库 <span class="stat-chip bg-emerald-100 text-emerald-700 ml-2">文本导入</span></h3>
+        <p class="text-xs text-slate-400 mb-3">导入 txt/md 等文本资料（工艺文档/故障案例/经验记录）→ DeepSeek 提取结构化经验 → 写入知识库 → 重建索引，以后问答能检索到。</p>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input type="file" ref="textFileInput" accept=".txt,.md,.markdown,.text" class="input flex-1" style="min-height:44px;padding:0.5rem" />
+          <button @click="uploadTextFile" :disabled="textUploading" class="btn" style="background:#059669">{{ textUploading ? '处理中…' : '📤 导入入库' }}</button>
+        </div>
+        <p v-if="textError" class="mt-2 text-xs text-rose-500">{{ textError }}</p>
+        <div v-if="textResult" class="mt-4 space-y-2">
+          <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-3">
+            <p class="text-xs text-emerald-700 font-medium">✓ 已入库：{{ textResult.docName }}（知识库现有 {{ textResult.docCount }} 篇）</p>
+          </div>
+          <details class="bg-slate-50 rounded-lg p-3">
+            <summary class="text-xs text-slate-500 cursor-pointer">查看原文</summary>
+            <p class="mt-2 text-xs text-slate-600 whitespace-pre-wrap">{{ textResult.rawPreview }}</p>
+          </details>
+          <details class="bg-slate-50 rounded-lg p-3" open>
+            <summary class="text-xs text-slate-500 cursor-pointer">查看提炼的经验文档</summary>
+            <pre class="mt-2 text-xs text-slate-700 whitespace-pre-wrap overflow-x-auto">{{ textResult.mdPreview }}…</pre>
+          </details>
+          <p class="text-xs text-emerald-600">现在可在上方问答框提问，知识库能检索到刚入库的经验</p>
+        </div>
+      </div>
+
+      <!-- 录音文件上传入库 -->
+      <div class="card" style="border-color:#a7f3d0">
+        <h3 class="font-semibold text-sm mb-1 flex items-center">🎵 录音文件上传入库 <span class="stat-chip bg-emerald-100 text-emerald-700 ml-2">音频导入</span></h3>
+        <p class="text-xs text-slate-400 mb-3">上传已有的录音文件（mp3/wav/m4a/webm 等，如之前采访老师傅的录音）→ ASR 语音转写 → DeepSeek 提取经验 → 写入知识库 → 重建索引。</p>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input type="file" ref="audioFileInput" accept="audio/*,.mp3,.wav,.m4a,.webm,.ogg,.flac" class="input flex-1" style="min-height:44px;padding:0.5rem" />
+          <button @click="uploadAudioFile" :disabled="audioUploading" class="btn" style="background:#059669">{{ audioUploading ? 'ASR转写+提炼中…' : '📤 导入入库' }}</button>
+        </div>
+        <p v-if="audioError" class="mt-2 text-xs text-rose-500">{{ audioError }}</p>
+        <div v-if="audioResult" class="mt-4 space-y-2">
+          <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-3">
+            <p class="text-xs text-emerald-700 font-medium">✓ 已入库：{{ audioResult.docName }}（知识库现有 {{ audioResult.docCount }} 篇）</p>
+          </div>
+          <details class="bg-slate-50 rounded-lg p-3">
+            <summary class="text-xs text-slate-500 cursor-pointer">查看 ASR 转写原文</summary>
+            <p class="mt-2 text-xs text-slate-600 whitespace-pre-wrap">{{ audioResult.transcript }}</p>
+          </details>
+          <details class="bg-slate-50 rounded-lg p-3" open>
+            <summary class="text-xs text-slate-500 cursor-pointer">查看提炼的经验文档</summary>
+            <pre class="mt-2 text-xs text-slate-700 whitespace-pre-wrap overflow-x-auto">{{ audioResult.mdPreview }}…</pre>
+          </details>
+          <p class="text-xs text-emerald-600">现在可在上方问答框提问，知识库能检索到刚入库的经验</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="font-semibold text-cyan-700 mb-3 text-sm">异常沉淀案例库（处理异常自动归集 → {{ state.cases.length }} 条）</h3>
+        <div v-if="state.cases.length" class="space-y-2">
+          <div v-for="c in state.cases" :key="c.id" class="border border-slate-200 rounded-lg p-3">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="stat-chip bg-cyan-50 text-cyan-700">{{ c.category }}</span>
+              <span class="font-medium text-sm">{{ c.title }}</span>
+              <span class="text-xs text-slate-400 ml-auto">{{ c.updatedAt }}</span>
+            </div>
+            <p class="mt-1 text-xs text-slate-500">{{ c.summary }}</p>
+          </div>
+        </div>
+        <p v-else class="text-sm text-slate-400 py-2">暂无案例（让异常Agent处理异常后自动沉淀）</p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 流转日志 -->
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 pb-6">
+    <div class="bg-slate-900 rounded-xl p-4">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="font-semibold text-sm text-slate-200">📜 流转日志</h3>
+        <span class="text-xs text-slate-500">{{ log.length }} 条</span>
+      </div>
+      <div class="space-y-1 max-h-60 overflow-y-auto">
+        <div v-for="(e,i) in logReversed" :key="i" class="text-xs sm:text-sm text-slate-300 font-mono">
+          <span class="text-cyan-400">{{ e.time }}</span>
+          <span class="text-amber-400 ml-2">[{{ e.action }}]</span>
+          <span class="ml-2 break-all">{{ e.detail }}</span>
+        </div>
+        <p v-if="!log.length" class="text-xs sm:text-sm text-slate-500">无日志（在🤖AI协同执行操作）</p>
+      </div>
+    </div>
+  </footer>
+</div>
+
+<script>
+const { createApp, ref, reactive, computed, onMounted, onUnmounted, watch, nextTick } = Vue;
+createApp({
+  setup() {
+    const API = '';  // 相对路径：公网/本地/隧道都能调通后端
+    const tab = ref('agent');
+    const tabs = [
+      { key: 'agent', label: '🤖 AI 协同', real: true },
+      { key: 'order', label: '① 订单' }, { key: 'abnormal', label: '② 异常' },
+      { key: 'briefing', label: '③ 简报' }, { key: 'scheduling', label: '④ 排产' },
+      { key: 'inspection', label: '⑤ 质检' }, { key: 'knowledge', label: '⑥ 知识', real: true },
+    ];
+    const state = ref(null), log = ref([]);
+
+    async function fetchState() { state.value = (await (await fetch(`${API}/state`)).json()); }
+    async function fetchLog() { log.value = (await (await fetch(`${API}/log`)).json()); }
+    async function resetState() {
+      if (!confirm('重置车间状态到初始种子数据？当前操作数据会清空。')) return;
+      await post('/flow/reset', {});
+      await fetchState(); await fetchLog();
+    }
+    function downloadDoc(path) {
+      // 直接触发浏览器下载文档
+      const a = document.createElement('a');
+      a.href = API + path;
+      a.download = '';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    }
+
+    // ===== 简易 markdown→html 渲染（处理 #/##/###/-/粗体/引用/分割线）=====
+    function md2html(md) {
+      if (!md) return '';
+      const esc = (s) => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      const isTableRow = (s) => s.includes('|') && s.trim().startsWith('|') && s.trim().endsWith('|');
+      const isTableSep = (s) => /^\|[\s\-:]+\|/.test(s.trim());
+      const lines = md.split('\n');
+      let html = '', inList = false, inQuote = false, inTable = false, tableRows = [];
+      const closeList = () => { if (inList) { html += '</ul>'; inList = false; } };
+      const closeQuote = () => { if (inQuote) { html += '</blockquote>'; inQuote = false; } };
+      const flushTable = () => {
+        if (!tableRows.length) return;
+        html += '<div class="overflow-x-auto"><table class="w-full text-xs sm:text-sm border-collapse my-2"><thead><tr>';
+        const hdr = tableRows[0];
+        for (const c of hdr) html += `<th class="border border-slate-300 bg-slate-100 px-2 py-1 text-left font-semibold">${c}</th>`;
+        html += '</tr></thead><tbody>';
+        for (let i = 1; i < tableRows.length; i++) {
+          html += '<tr>';
+          for (const c of tableRows[i]) html += `<td class="border border-slate-200 px-2 py-1">${c}</td>`;
+          html += '</tr>';
+        }
+        html += '</tbody></table></div>';
+        tableRows = [];
+      };
+      for (let line of lines) {
+        const raw = line.trim();
+        // 表格行
+        if (isTableRow(raw)) {
+          if (inTable && isTableSep(raw)) continue;  // 跳过分隔行
+          if (isTableSep(raw)) { inTable = true; continue; }
+          if (!inTable) { closeList(); closeQuote(); inTable = true; }
+          const cells = raw.slice(1, -1).split('|').map(c => c.trim());
+          tableRows.push(cells);
+          continue;
+        }
+        // 非表格行，先冲刷表格
+        if (inTable) { flushTable(); inTable = false; }
+        if (raw.startsWith('### ')) { closeList(); closeQuote(); html += `<h3>${esc(raw.slice(4))}</h3>`; }
+        else if (raw.startsWith('## ')) { closeList(); closeQuote(); html += `<h2>${esc(raw.slice(3))}</h2>`; }
+        else if (raw.startsWith('# ')) { closeList(); closeQuote(); html += `<h1>${esc(raw.slice(2))}</h1>`; }
+        else if (raw.startsWith('> ')) { closeList(); if(!inQuote){html+='<blockquote>';inQuote=true;} html += esc(raw.slice(2)) + ' '; }
+        else if (raw.startsWith('- ') || raw.startsWith('* ')) { closeQuote(); if(!inList){html+='<ul>';inList=true;} html += `<li>${esc(raw.slice(2))}</li>`; }
+        else if (raw === '---') { closeList(); closeQuote(); html += '<hr/>'; }
+        else if (raw === '') { closeList(); closeQuote(); }
+        else { closeList(); closeQuote(); html += `<p>${esc(raw)}</p>`; }
+      }
+      if (inTable) flushTable();
+      closeList(); closeQuote();
+      // 粗体 **text**
+      return html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    }
+
+    // ===== 飞书推送 =====
+    const feishuResult = reactive({});
+    async function pushFeishu(anomalyId) {
+      feishuResult[anomalyId] = { ok: false, error: '推送中…' };
+      try {
+        const r = await post('/push/feishu', { anomalyId });
+        feishuResult[anomalyId] = r;
+      } catch (e) { feishuResult[anomalyId] = { ok: false, error: e.message }; }
+    }
+
+    // ===== 语音输入（Web Speech API，手机端可用）=====
+    const voiceTarget = ref(null), voiceError = ref('');
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    function startVoice(target) {
+      if (!SR) { voiceError.value = '当前浏览器不支持语音识别，请用安卓Chrome或Safari'; setTimeout(()=>voiceError.value='',3000); return; }
+      if (voiceTarget.value === target) { stopVoice(); return; }  // 再点一次停止
+      if (recognition) { try { recognition.stop(); } catch(e){} }
+      recognition = new SR();
+      recognition.lang = 'zh-CN';
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      voiceTarget.value = target;
+      const refs = { agentInput: agentInput, chatInput: chatInput, qcVoiceInput: qcVoiceInput };
+      const tgt = refs[target];
+      const base = (tgt && tgt.value) || '';
+      recognition.onresult = (e) => {
+        let txt = '';
+        for (let i = e.resultIndex; i < e.results.length; i++) txt += e.results[i][0].transcript;
+        if (tgt) tgt.value = base + txt;
+      };
+      recognition.onerror = (ev) => { voiceError.value = '语音识别错误：' + ev.error; };
+      recognition.onend = () => { voiceTarget.value = null; };
+      try { recognition.start(); } catch(e) { voiceError.value = '启动失败：' + e.message; }
+    }
+    function stopVoice() {
+      if (recognition) { try { recognition.stop(); } catch(e){} }
+      voiceTarget.value = null;
+    }
+
+    // ===== ⑤ 质检（批量录入 + 照片 + 趋势图）=====
+    const qcVoiceInput = ref(''), qcVoiceError = ref(''), qcVoiceLoading = ref(false);
+    const qcDrafts = ref([]), qcSubmitting = ref(false), qcSubmitError = ref('');
+    const defectTypes = ['毛边','缩水','欠注','飞边','划痕','装配卡扣松动','尺寸超差','色差'];
+    const disposalOptions = ['返工','报废','让步接收'];
+    // 趋势图（ECharts 渲染，自适应）
+    const qcTrendData = ref(null), qcTrendMode = ref('line');
+    const qcChartEl = ref(null);
+    let qcChart = null;
+    function renderQcChart() {
+      if (!qcChartEl.value || !qcTrendData.value || qcTrendData.value.dates.length <= 1) return;
+      if (!qcChart) qcChart = echarts.init(qcChartEl.value);
+      const isLine = qcTrendMode.value === 'line';
+      const series = isLine ? qcTrendData.value.byLine : qcTrendData.value.byDefect;
+      const labelKey = isLine ? 'line' : 'defectType';
+      const colors = ['#378ADD','#D85A30','#1D9E75','#BA7517','#D4537E','#534AB7','#888780','#E24B4A'];
+      qcChart.setOption({
+        tooltip: { trigger: 'axis' },
+        legend: { data: series.map(s => s[labelKey]), bottom: 0, textStyle: { fontSize: 11 } },
+        grid: { left: 40, right: 16, top: 16, bottom: 40 },
+        xAxis: { type: 'category', data: qcTrendData.value.dates.map(d => d.slice(5)), axisLabel: { fontSize: 10, color: '#94a3b8' }, axisLine: { lineStyle: { color: '#e2e8f0' } } },
+        yAxis: { type: 'value', axisLabel: { fontSize: 10, color: '#94a3b8' }, splitLine: { lineStyle: { color: '#f1f5f9' } } },
+        color: colors,
+        series: series.map(s => ({ name: s[labelKey], type: 'line', smooth: true, data: s.data, symbol: 'circle', symbolSize: 6 })),
+      }, true);
+      qcChart.resize();
+    }
+    async function fetchQcTrend() {
+      try {
+        const r = await (await fetch(`${API}/qc/trend?days=7`)).json();
+        if (r.ok) qcTrendData.value = r;
+      } catch (e) { console.error('trend fetch error', e); }
+    }
+    watch(qcTrendMode, () => { nextTick(renderQcChart); });
+    watch(qcTrendData, () => { nextTick(renderQcChart); });
+    watch(tab, (t) => { if (t === 'inspection') { nextTick(renderQcChart); } });
+    onMounted(() => { window.addEventListener('resize', () => { if (qcChart) qcChart.resize(); }); });
+    // AI 提取（批量）
+    async function extractQc() {
+      const q = qcVoiceInput.value.trim(); if (!q) return;
+      qcVoiceLoading.value = true; qcVoiceError.value = '';
+      try {
+        const r = await post('/qc/extract', { message: q });
+        if (!r.ok) { qcVoiceError.value = r.error || 'AI提取失败'; return; }
+        qcDrafts.value = r.data.map(item => ({
+          batchNo: item.batchNo || '',
+          line: item.line || '',
+          product: item.product || '',
+          defectType: defectTypes.includes(item.defectType) ? item.defectType : '',
+          count: item.count || 0,
+          disposal: disposalOptions.includes(item.disposal) ? item.disposal : '',
+          responsible: item.responsible || '',
+          detailDesc: item.detailDesc || '',
+          photos: [],
+          photoPreviews: [],
+        }));
+      } catch (e) { qcVoiceError.value = '调用失败：' + e.message; }
+      finally { qcVoiceLoading.value = false; }
+    }
+    function addDraft() {
+      qcDrafts.value.push({ batchNo: '', line: '', product: '', defectType: '', count: 0, disposal: '', responsible: '', detailDesc: '', photos: [], photoPreviews: [] });
+    }
+    function removeDraft(i) { qcDrafts.value.splice(i, 1); }
+    function onQcPhoto(e, di) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const b64 = reader.result;
+        qcDrafts.value[di].photos.push(b64);
+        qcDrafts.value[di].photoPreviews.push(b64);
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    }
+    function removeQcPhoto(di, pi) {
+      qcDrafts.value[di].photos.splice(pi, 1);
+      qcDrafts.value[di].photoPreviews.splice(pi, 1);
+    }
+    async function confirmQcBatch() {
+      const valid = qcDrafts.value.filter(d => d.batchNo);
+      if (!valid.length) { qcSubmitError.value = '至少需要一条有效记录（含批次号）'; return; }
+      qcSubmitting.value = true; qcSubmitError.value = '';
+      try {
+        const r = await post('/qc/submit', { records: valid.map(d => ({ ...d, count: parseInt(d.count) || 0 })) });
+        if (!r.ok) { qcSubmitError.value = r.error || '入库失败'; return; }
+        qcDrafts.value = []; qcVoiceInput.value = '';
+        await fetchState(); await fetchLog(); await fetchQcTrend();
+      } catch (e) { qcSubmitError.value = '调用失败：' + e.message; }
+      finally { qcSubmitting.value = false; }
+    }
+    function cancelDrafts() { qcDrafts.value = []; qcSubmitError.value = ''; }
+
+    // ===== 经验访谈录音（MediaRecorder 长录音→上传→AI入库）=====
+    const ivRecording = ref(false), ivSeconds = ref(0), ivProcessing = ref(false), ivResult = ref(null), ivError = ref('');
+    let mediaRec = null, audioChunks = [], ivTimer = null, recStream = null;
+
+    // ===== 文本文件导入入库（txt/md→DeepSeek提取→写data→重建索引）=====
+    const textFileInput = ref(null), textResult = ref(null), textUploading = ref(false), textError = ref('');
+    async function uploadTextFile() {
+      const input = textFileInput.value;
+      if (!input || !input.files || !input.files.length) { textError.value = '请先选择文件'; return; }
+      const file = input.files[0];
+      textError.value = ''; textResult.value = null; textUploading.value = true;
+      try {
+        const fd = new FormData();
+        fd.append('file', file);
+        const r = await fetch('/interview/text', { method: 'POST', body: fd });
+        const d = await r.json();
+        if (d.ok) { textResult.value = d; input.value = ''; }
+        else textError.value = d.error || '导入失败';
+      } catch (e) { textError.value = '上传失败：' + e.message; }
+      finally { textUploading.value = false; }
+    }
+
+    // ===== 录音文件上传入库（mp3/wav→/interview→ASR转写+提取+入库）=====
+    const audioFileInput = ref(null), audioResult = ref(null), audioUploading = ref(false), audioError = ref('');
+    async function uploadAudioFile() {
+      const input = audioFileInput.value;
+      if (!input || !input.files || !input.files.length) { audioError.value = '请先选择录音文件'; return; }
+      const file = input.files[0];
+      audioError.value = ''; audioResult.value = null; audioUploading.value = true;
+      try {
+        const fd = new FormData();
+        fd.append('audio', file);
+        const r = await fetch('/interview', { method: 'POST', body: fd });
+        const d = await r.json();
+        if (d.ok) { audioResult.value = d; input.value = ''; }
+        else audioError.value = d.error || '导入失败';
+      } catch (e) { audioError.value = '上传失败：' + e.message; }
+      finally { audioUploading.value = false; }
+    }
+
+    async function toggleInterviewRecord() {
+      if (ivRecording.value) { if (mediaRec) mediaRec.stop(); return; }
+      ivError.value = ''; ivResult.value = null;
+      try {
+        recStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch (e) { ivError.value = '无法访问麦克风：' + e.message + '（需 HTTPS 或 localhost，公网地址已支持）'; return; }
+      audioChunks = [];
+      mediaRec = new MediaRecorder(recStream);
+      mediaRec.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
+      mediaRec.onstop = async () => {
+        ivRecording.value = false; clearInterval(ivTimer); ivSeconds.value = 0;
+        recStream.getTracks().forEach(t => t.stop());
+        const blob = new Blob(audioChunks, { type: 'audio/webm' });
+        if (blob.size < 1000) { ivError.value = '录音太短，请采访时录长一点'; return; }
+        ivProcessing.value = true;
+        try {
+          const fd = new FormData();
+          fd.append('audio', blob, 'interview.webm');
+          const r = await fetch('/interview', { method: 'POST', body: fd });
+          const d = await r.json();
+          if (d.ok) { ivResult.value = d; }
+          else { ivError.value = d.error || '入库失败'; }
+        } catch (e) { ivError.value = '上传失败：' + e.message; }
+        finally { ivProcessing.value = false; }
+      };
+      mediaRec.start();
+      ivRecording.value = true;
+      ivTimer = setInterval(() => ivSeconds.value++, 1000);
+    }
+    async function post(path, data) {
+      const r = await fetch(`${API}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+      return r.json();
+    }
+
+    // 计算属性
+    const pendingOrders = computed(() => state.value ? state.value.orders.filter(o => !o.translated) : []);
+    const workOrders = computed(() => state.value ? state.value.workOrders : []);
+    const pendingWOs = computed(() => state.value ? state.value.workOrders.filter(w => w.status === '待排') : []);
+    const pushedAnomalies = computed(() => state.value ? state.value.anomalies.filter(a => a.pushed) : []);
+    const selectedWorkOrderId = ref(null);
+    const selectedWorkOrder = computed(() => workOrders.value.find(w => w.id === selectedWorkOrderId.value) || workOrders.value[0] || null);
+    function selectWorkOrder(w) { selectedWorkOrderId.value = w ? w.id : null; }
+    watch(workOrders, (list) => {
+      if (!list.length) selectedWorkOrderId.value = null;
+      else if (!list.some(w => w.id === selectedWorkOrderId.value)) selectWorkOrder(list[0]);
+    });
+    function statusColor(s) {
+      return { '待排':'bg-slate-100 text-slate-600', '已排':'bg-blue-100 text-blue-700', '生产中':'bg-cyan-100 text-cyan-700', '已完成':'bg-emerald-100 text-emerald-700' }[s] || 'bg-slate-100 text-slate-600';
+    }
+
+    // 🤖 AI 协同（唯一操作入口）
+    const agentSamples = [
+      '翻译待翻订单', '生成晨会简报', '生成夕会简报',
+      '给出排产建议', '当前车间状况如何',
+      '录入质检：批次B055 装配1线 收纳盒45L 装配卡扣松动 20件 返工 赵六',
+      '录入质检：批次B066 注塑1线 收纳盒25L 缩水 8件 报废 李四',
+      '注塑机E03怎么处理', '换型作业有哪些注意事项'
+    ];
+    const agentInput = ref(''), agentReply = ref(''), agentName = ref(''), agentIntent = ref(''), agentLoading = ref(false), agentError = ref(''), agentTouchedState = ref(false), agentSteps = ref([]), processExpanded = ref(false);
+    const selectedBriefing = ref(null), selectedBriefingId = ref(null);
+    function selectBriefing(b) { selectedBriefing.value = b; selectedBriefingId.value = b.id; }
+    function stepIcon(s) { return { think:'$', call:'▸', return:'⟨⟩', final:'✓', 完成:'✓' }[s] || '·'; }
+    function stepIconColor(s) { return { think:'text-emerald-400', call:'text-cyan-400', return:'text-amber-400', final:'text-emerald-400', 完成:'text-emerald-400' }[s] || 'text-slate-500'; }
+    function stepTextColor(s) { return { think:'text-emerald-300', call:'text-cyan-300', return:'text-amber-300', final:'text-emerald-400 font-bold', 完成:'text-emerald-400' }[s] || 'text-slate-400'; }
+
+    // ===== ④ 排产决策工作台（只生成建议，不执行）=====
+    const schedSteps = ref([]), schedExpanded = ref(false), schedAdvice = ref(''), schedLoading = ref(false), schedError = ref('');
+    const selectedSched = ref(null), selectedSchedId = ref(null);
+    function selectSched(s) { selectedSched.value = s; selectedSchedId.value = s.id; }
+    async function genScheduleAdvice() {
+      schedLoading.value = true; schedError.value = ''; schedAdvice.value = ''; schedSteps.value = []; schedExpanded.value = false;
+      try {
+        const resp = await fetch('/agent/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: '给出排产建议' }) });
+        const reader = resp.body.getReader(); const dec = new TextDecoder(); let buf = '';
+        while (true) {
+          const { done, value } = await reader.read(); if (done) break;
+          buf += dec.decode(value, { stream: true });
+          let idx;
+          while ((idx = buf.indexOf('\n\n')) >= 0) {
+            const chunk = buf.slice(0, idx); buf = buf.slice(idx + 2);
+            const line = chunk.split('\n').find(l => l.startsWith('data: '));
+            if (!line) continue;
+            try {
+              const ev = JSON.parse(line.slice(6));
+                if (ev.step && ev.content) {
+                  schedSteps.value.push({ step: ev.step, content: ev.content, detail: ev.detail });
+                  if (ev.step === 'final') schedAdvice.value = '✓ 排产建议已生成并归档，可在下方「排产建议列表」查看详情';
+                }
+            } catch (e) {}
+          }
+        }
+        await fetchState(); await fetchLog();
+        // 排产建议生成后，自动选最新建议
+        if (state.value && state.value.schedules && state.value.schedules.length) {
+          selectSched(state.value.schedules[0]);
+        }
+      } catch (e) { schedError.value = '生成失败：' + e.message; }
+      finally { schedLoading.value = false; }
+    }
+
+    async function askAgent() {
+      const q = agentInput.value.trim(); if (!q) return;
+      agentLoading.value = true; agentError.value = ''; agentReply.value = ''; agentName.value = ''; agentIntent.value = ''; agentTouchedState.value = false; agentSteps.value = []; processExpanded.value = false;
+      try {
+        const resp = await fetch('/agent/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: q }) });
+        const reader = resp.body.getReader(); const dec = new TextDecoder();
+        let buf = '';
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          // 解析 SSE: data: {...}\n\n
+          let idx;
+          while ((idx = buf.indexOf('\n\n')) >= 0) {
+            const chunk = buf.slice(0, idx); buf = buf.slice(idx + 2);
+            const line = chunk.split('\n').find(l => l.startsWith('data: '));
+            if (!line) continue;
+            try {
+              const ev = JSON.parse(line.slice(6));
+              if (ev.agent) agentName.value = ev.agent;
+              if (ev.intent) agentIntent.value = ev.intent;
+                if (ev.step && ev.content) {
+                  // think/call/return 是过程；final 是最终结果
+                  agentSteps.value.push({ step: ev.step, content: ev.content, detail: ev.detail });
+                  if (ev.step === 'final') {
+                    if (agentIntent.value === '简报') {
+                      agentReply.value = '✓ 简报已生成并归档，请到「③简报」Tab 查看详情与导出';
+                    } else if (agentIntent.value === '排产') {
+                      agentReply.value = '✓ 排产建议已生成并归档，请到「④排产」Tab 查看详情';
+                    } else {
+                      agentReply.value = ev.detail && ev.detail !== ev.content ? ev.detail : ev.content;
+                    }
+                  }
+                }
+              if (ev.done) { /* 完成 */ }
+            } catch (e) {}
+          }
+        }
+        // 联动刷新状态
+        await fetchState(); await fetchLog();
+        // 简报Agent执行后，自动选最新简报同步到③简报Tab
+        if (agentIntent.value === '简报' && state.value && state.value.briefings && state.value.briefings.length) {
+          selectBriefing(state.value.briefings[0]);
+        }
+        // 排产Agent执行后，自动选最新建议同步到④排产Tab
+        if (agentIntent.value === '排产' && state.value && state.value.schedules && state.value.schedules.length) {
+          selectSched(state.value.schedules[0]);
+        }
+        agentTouchedState.value = agentSteps.value.some(s => ['return','final'].includes(s.step) && s.content.includes('ok') || s.step === 'final');
+      } catch (e) { agentError.value = '调用失败：' + e.message; }
+      finally { agentLoading.value = false; }
+    }
+
+    // ⑥ 知识库 RAG
+    const sampleQuestions = ['注塑机报警E03怎么处理？', '装配线良品率突然下降怎么排查？', '料筒温度异常E04是什么原因？', '换型作业有哪些注意事项？'];
+    const chatInput = ref(''), chatReply = ref(''), chatSources = ref([]), chatLoading = ref(false), chatError = ref('');
+    async function ask() {
+      const q = chatInput.value.trim(); if (!q) return;
+      chatLoading.value = true; chatError.value = ''; chatReply.value = ''; chatSources.value = [];
+      try { const d = await post('/chat', { message: q }); chatReply.value = d.reply; chatSources.value = d.sources || []; }
+      catch (e) { chatError.value = '调用后端失败：' + e.message; }
+      finally { chatLoading.value = false; }
+    }
+
+    // 轮询状态（让只读Tab实时反映Agent操作）
+    let pollTimer = null;
+    // 日志倒序（computed，避免模板内每次反转数组）
+    const logReversed = computed(() => [...log.value].reverse());
+    // 切到③简报Tab时自动选中最新简报
+    watch(tab, (t) => {
+      if (t === 'briefing' && state.value && state.value.briefings && state.value.briefings.length && !selectedBriefing.value) {
+        selectBriefing(state.value.briefings[0]);
+      }
+    });
+    onMounted(async () => {
+      await fetchState(); await fetchLog(); await fetchQcTrend();
+      pollTimer = setInterval(async () => { try { await fetchState(); await fetchLog(); } catch(e){} }, 5000);
+    });
+    onUnmounted(() => { if (pollTimer) clearInterval(pollTimer); });
+
+    return {
+      API, tab, tabs, state, log, logReversed, pendingOrders, workOrders, pendingWOs, pushedAnomalies, statusColor, selectedWorkOrder, selectWorkOrder, resetState, downloadDoc, md2html, feishuResult, pushFeishu,
+      voiceTarget, voiceError, startVoice, stopVoice,
+      qcVoiceInput, qcVoiceError, qcVoiceLoading,
+      qcDrafts, qcSubmitting, qcSubmitError, defectTypes, disposalOptions,
+      extractQc, addDraft, removeDraft, onQcPhoto, removeQcPhoto, confirmQcBatch, cancelDrafts,
+      qcTrendData, qcTrendMode, qcChartEl, fetchQcTrend,
+      ivRecording, ivSeconds, ivProcessing, ivResult, ivError, toggleInterviewRecord,
+      textFileInput, textResult, textUploading, textError, uploadTextFile,
+      audioFileInput, audioResult, audioUploading, audioError, uploadAudioFile,
+      agentSamples, agentInput, agentReply, agentName, agentIntent, agentLoading, agentError, agentTouchedState, agentSteps, processExpanded, stepIcon, stepIconColor, stepTextColor, askAgent,
+      schedSteps, schedExpanded, schedAdvice, schedLoading, schedError, genScheduleAdvice, selectedSched, selectedSchedId, selectSched,
+      selectedBriefing, selectedBriefingId, selectBriefing,
+      sampleQuestions, chatInput, chatReply, chatSources, chatLoading, chatError, ask,
+    };
+  }
+}).mount('#app');
+</script>
+</body>
+</html>

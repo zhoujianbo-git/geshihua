@@ -1,0 +1,49 @@
+# ============================================================
+# 智能客服工单系统 - Agent 配置
+# 说明：业务参数集中管理（模型、阈值、路径、超时）
+#       密钥（API Key）不放这里，放 .env
+# ============================================================
+
+# ---- LLM 模型 ----
+llm:
+  base_url: https://bbgate.bytecp.com/v1
+  primary_model: z-ai/glm-5.1          # 回答生成（强模型）
+  fallback_models: [deepseek-v4-pro, moonshotai/kimi-k2.6]
+  temperature: 0.3
+  timeout_seconds: 90
+
+# ---- Embedding ----
+embedding:
+  base_url: https://bbgate.bytecp.com/v1
+  model: qwen/qwen3-embedding-8b
+  timeout_seconds: 60
+
+# ---- Rerank ----
+rerank:
+  base_url: https://bbgate.bytecp.com/v1
+  model: bge-reranker-v2-m3
+  timeout_seconds: 60
+
+# ---- 业务阈值（BR-1 / BR-3 / BR-5）----
+thresholds:
+  confidence_auto_reply: 0.75      # BR-1: ≥0.75 自动回复
+  writeback_similarity: 0.9        # BR-3: 回写去重阈值
+  escalation_timeout_minutes: 30   # BR-5: 紧急工单认领超时
+
+# ---- RAG 参数 ----
+rag:
+  chunk_size: 500                  # 目标块大小 token
+  chunk_overlap: 50                # 重叠 token
+  retrieve_top_k: 12               # 混合检索召回
+  context_top_k: 6                 # 最终上下文块数（给 LLM）
+
+# ---- 路径 ----
+paths:
+  prompts_dir: ./prompts
+  logs_dir: ./logs
+  chroma_persist_dir: ../data/chroma   # 项目根 data/（与 raw/parsed/eval 统一）
+
+# ---- 日志 ----
+logging:
+  level: INFO
+  format: "json"                   # json / text

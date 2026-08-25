@@ -1,0 +1,24 @@
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# ===== 虚拟环境 =====
+.venv/
+venv/
+LlamaIndex/llama_index-main/.venv/
+
+# ===== 真实 API Key —— 切勿提交到 git =====
+.env
+LlamaIndex/llama_index-main/.env
+
+# ===== LlamaIndex 运行产物 =====
+LlamaIndex/llama_index-main/storage/
+*.faiss
+*.pkl
+
+# ===== 系统 / 编辑器 =====
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

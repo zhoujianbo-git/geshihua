@@ -1,0 +1,211 @@
+=== COMMITS ba777d5..HEAD ===
+770c943 feat(sync): Task4 add n8n collect workflow + callback branch
+
+=== STAT ===
+ .../docker/n8n_import/sync_collect_workflow.json   | 56 ++++++++++++++++++++++
+ gateway/n8n_callback_api.py                        | 15 ++++++
+ gateway/sync_mock_api.py                           | 27 +++++++++++
+ server.py                                          |  2 +
+ tests/test_sync_callback.py                        | 22 +++++++++
+ 5 files changed, 122 insertions(+)
+
+=== FULL DIFF -U10 ===
+diff --git a/deploy/docker/n8n_import/sync_collect_workflow.json b/deploy/docker/n8n_import/sync_collect_workflow.json
+new file mode 100644
+index 0000000..3a36f0a
+--- /dev/null
++++ b/deploy/docker/n8n_import/sync_collect_workflow.json
+@@ -0,0 +1,56 @@
++{
++  "id": "sync-collect-wf-001",
++  "name": "跨境数据采集",
++  "nodes": [
++    {
++      "parameters": {"httpMethod":"POST","path":"sync-collect","responseMode":"lastNode","options":{}},
++      "id":"wh-sync-001","name":"Webhook","type":"n8n-nodes-base.webhook","typeVersion":1.1,
++      "position":[250,300],"webhookId":"sync-collect-wh"
++    },
++    {
++      "parameters": {"method":"GET","url":"http://host.docker.internal:8000/api/sync/mock/amazon/orders","options":{}},
++      "id":"http-amazon-001","name":"Amazon订单","type":"n8n-nodes-base.httpRequest","typeVersion":4.1,
++      "position":[450,200]
++    },
++    {
++      "parameters": {"method":"GET","url":"http://host.docker.internal:8000/api/sync/mock/tiktok/orders","options":{}},
++      "id":"http-tiktok-001","name":"TikTok订单","type":"n8n-nodes-base.httpRequest","typeVersion":4.1,
++      "position":[450,300]
++    },
++    {
++      "parameters": {"method":"GET","url":"http://host.docker.internal:8000/api/sync/mock/google_ads/spends","options":{}},
++      "id":"http-ads-001","name":"GoogleAds","type":"n8n-nodes-base.httpRequest","typeVersion":4.1,
++      "position":[450,400]
++    },
++    {
++      "parameters": {"method":"GET","url":"http://host.docker.internal:8000/api/sync/mock/erp/payments","options":{}},
++      "id":"http-erp-001","name":"ERP支付","type":"n8n-nodes-base.httpRequest","typeVersion":4.1,
++      "position":[450,500]
++    },
++    {
++      "parameters": {"jsCode":"const items = $input.all();\nconst orders = [];\nconst payments = [];\nconst ad_spends = [];\nitems.forEach(i => {\n  const json = i.json;\n  if (json.orders) orders.push(...json.orders);\n  if (json.payments) payments.push(...json.payments);\n  if (json.spends) ad_spends.push(...json.spends);\n});\nconst callback_body = {\n  workflow_id: 'sync-collect',\n  thread_id: $json.thread_id || '',\n  intervention_id: $json.intervention_id || '',\n  status: 'approved',\n  result: { orders, payments, ad_spends }\n};\nreturn [{json: callback_body}];"},
++      "id":"code-merge-001","name":"合并清洗","type":"n8n-nodes-base.code","typeVersion":2,
++      "position":[700,350]
++    },
++    {
++      "parameters": {"method":"POST","url":"http://host.docker.internal:8000/api/n8n/callback","sendBody":true,"bodyType":"json","jsonBody":"={{$json}}","options":{}},
++      "id":"http-callback-001","name":"回调Agent","type":"n8n-nodes-base.httpRequest","typeVersion":4.1,
++      "position":[950,350]
++    }
++  ],
++  "connections": {
++    "Webhook": {"main": [[
++      {"node":"Amazon订单","type":"main","index":0},
++      {"node":"TikTok订单","type":"main","index":0},
++      {"node":"GoogleAds","type":"main","index":0},
++      {"node":"ERP支付","type":"main","index":0}
++    ]]},
++    "Amazon订单": {"main": [[{"node":"合并清洗","type":"main","index":0}]]},
++    "TikTok订单": {"main": [[{"node":"合并清洗","type":"main","index":0}]]},
++    "GoogleAds": {"main": [[{"node":"合并清洗","type":"main","index":0}]]},
++    "ERP支付": {"main": [[{"node":"合并清洗","type":"main","index":0}]]},
++    "合并清洗": {"main": [[{"node":"回调Agent","type":"main","index":0}]]}
++  },
++  "active": true,
++  "settings": {}
++}
+diff --git a/gateway/n8n_callback_api.py b/gateway/n8n_callback_api.py
+index 86b2a95..f111c2b 100644
+--- a/gateway/n8n_callback_api.py
++++ b/gateway/n8n_callback_api.py
+@@ -81,20 +81,35 @@ async def callback(payload: N8nCallback) -> dict:
+     3. 推送审批结果到飞书售后群机器人
+     """
+     logger.info(
+         f"n8n_callback workflow_id={payload.workflow_id} "
+         f"thread_id={payload.thread_id} intervention_id={payload.intervention_id} "
+         f"status={payload.status}"
+     )
+     if payload.result:
+         logger.info(f"n8n_callback_result={payload.result}")
+ 
++    # M5 sync 工作流回调：唤醒 intervention，写入 sync_result，提前返回
++    # 放在通用 resume 之前，避免 double-resume（resume 对已处理请求会抛 StateError）
++    # 也避免把 sync 数据推送到飞书售后群（sync 走 intervention context，不走售后 session）
++    if payload.workflow_id == "sync-collect" and payload.intervention_id:
++        default_hil.resume(
++            payload.intervention_id,
++            approved=payload.status == "approved",
++            comment="sync_callback",
++        )
++        req = default_hil.get(payload.intervention_id)
++        if req and payload.result:
++            req.context["sync_result"] = payload.result
++        logger.info(f"sync_callback intervention_id={payload.intervention_id} 唤醒")
++        return {"status": "ok", "woken": payload.intervention_id}
++
+     # 1. 接通 HumanInLoop 唤醒
+     if payload.intervention_id:
+         try:
+             req = default_hil.resume(
+                 payload.intervention_id,
+                 approved=(payload.status == "approved"),
+                 comment=str(payload.result or ""),
+             )
+             logger.info(
+                 f"hil_resumed intervention_id={payload.intervention_id} "
+diff --git a/gateway/sync_mock_api.py b/gateway/sync_mock_api.py
+new file mode 100644
+index 0000000..28fc7c7
+--- /dev/null
++++ b/gateway/sync_mock_api.py
+@@ -0,0 +1,27 @@
++"""供 n8n HTTP Request 节点拉取 mock 数据的路由"""
++from __future__ import annotations
++from datetime import date, timedelta
++from fastapi import APIRouter
++from core.sync_data.loader import MockDataLoader
++
++router = APIRouter(prefix="/api/sync/mock", tags=["sync-mock"])
++
++
++@router.get("/{platform}/{kind}")
++async def get_mock_data(platform: str, kind: str, day: str | None = None):
++    """路径示例：
++        /api/sync/mock/amazon/orders?day=2026-07-15
++        /api/sync/mock/google_ads/spends
++    """
++    if day:
++        d = date.fromisoformat(day)
++    else:
++        d = date.today() - timedelta(days=1)
++    loader = MockDataLoader()
++    if kind == "orders":
++        return {"orders": loader.load_orders(d, platform=platform)}
++    elif kind == "payments":
++        return {"payments": loader.load_payments(d, platform=platform)}
++    elif kind == "spends":
++        return {"spends": loader.load_ad_spends(d, platform=platform)}
++    return {"error": f"unknown kind: {kind}"}
+diff --git a/server.py b/server.py
+index 26f10bd..93d0690 100644
+--- a/server.py
++++ b/server.py
+@@ -16,29 +16,31 @@ import uvicorn
+ from fastapi import FastAPI
+ 
+ from config.log_config import get_logger
+ from config.settings import settings
+ from core.graph_registry import get_default_graph, shutdown
+ from gateway.api_router import router as api_router
+ from gateway.middleware.auth_middle import setup_auth
+ from gateway.middleware.limit_middle import setup_limit
+ from gateway.middleware.log_middle import setup_log
+ from gateway.n8n_callback_api import router as n8n_router
++from gateway.sync_mock_api import router as sync_mock_router
+ from gateway.ws_server import setup_ws
+ 
+ logger = get_logger("server")
+ 
+ app = FastAPI(title="电商 Agent 服务", version="1.0.0")
+ 
+ # 挂载路由
+ app.include_router(api_router)
+ app.include_router(n8n_router)
++app.include_router(sync_mock_router)
+ setup_ws(app)
+ 
+ # 注册中间件（执行顺序：log -> limit -> auth -> handler）
+ setup_auth(app)
+ setup_limit(app)
+ setup_log(app)
+ 
+ 
+ @app.on_event("startup")
+ async def _startup() -> None:
+diff --git a/tests/test_sync_callback.py b/tests/test_sync_callback.py
+new file mode 100644
+index 0000000..ad46618
+--- /dev/null
++++ b/tests/test_sync_callback.py
+@@ -0,0 +1,22 @@
++import pytest
++from gateway.n8n_callback_api import N8nCallback
++from core.human_in_loop import HumanInLoop
++
++
++@pytest.mark.asyncio
++async def test_sync_callback_wakes_intervention():
++    hil = HumanInLoop()
++    intervention = hil.pause("test_session", "sync 测试", context={"foo":"bar"})
++    # 模拟 n8n 回调唤醒
++    hil.resume(intervention.id, approved=True, comment="test")
++    req = hil.get(intervention.id)
++    assert req.status == "approved"
++    # 模拟把 result 写入 context
++    payload = N8nCallback(
++        workflow_id="sync-collect",
++        intervention_id=intervention.id,
++        status="approved",
++        result={"orders":[{"a":1}], "payments":[], "ad_spends":[]},
++    )
++    req.context["sync_result"] = payload.result
++    assert req.context["sync_result"]["orders"][0]["a"] == 1
